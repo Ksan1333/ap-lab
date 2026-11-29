@@ -1,10 +1,11 @@
 /* 過去問（科目A・旧午前）の正解表
    出典：IPA が公表している各回の「解答例」PDF。2回読み取って一致を確認したうえで転記。
-   問題文そのものは exams/<回>/ の画像（公表PDFの該当部分）を表示する。 */
+   問題文そのものは exams/<回>/ の画像（公表PDFの該当部分）を表示する。
+   exp: true の回は data/exp/<回>.js に解説がある。 */
 (function () {
   'use strict';
   window.APL.EXAMS = [
-    { id: '2025r07a', era: '令和7年度', season: '秋期', short: 'R7秋',
+    { id: '2025r07a', era: '令和7年度', season: '秋期', short: 'R7秋', exp: true,
       qs: 'https://www.ipa.go.jp/shiken/mondai-kaiotu/nl10bi0000009lh8-att/2025r07a_ap_am_qs.pdf',
       ans: 'https://www.ipa.go.jp/shiken/mondai-kaiotu/nl10bi0000009lh8-att/2025r07a_ap_am_ans.pdf',
       key: 'エイイウイイアエイアイウアイエイウイエアアウエウウイエアイウアアイエエイウアエアアアウイアエイイエエアエウアアアイエウイアエイウイウウイアイイイウエウエイエアア' },

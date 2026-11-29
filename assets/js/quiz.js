@@ -304,6 +304,7 @@
   function loadExp(e) {
     APL.EXP = APL.EXP || {};
     if (APL.EXP[e.id]) return Promise.resolve(APL.EXP[e.id]);
+    if (!e.exp) return Promise.resolve(null);
     return APL.loadScript('data/exp/' + e.id + '.js').then(() => APL.EXP[e.id] || null, () => null);
   }
   function loadImgMeta() {
@@ -343,7 +344,7 @@
       const c = answeredCount(e);
       const parts = APL.EXAM_IMG && APL.EXAM_IMG[e.id];
       return [
-        h('span', null, h('b', null, examTitle(e)), h('br'), h('span', { class: 'small muted' }, parts ? '問題を表示できます' : '問題は公式PDFで表示')),
+        h('span', null, h('b', null, examTitle(e)), h('br'), h('span', { class: 'small muted' }, (parts ? '問題を表示できます' : '問題は公式PDFで表示') + (e.exp ? '・解説あり' : ''))),
         h('span', null, c.n ? c.n + '/80問　正答率' + APL.pct(c.ok, c.n) : '—'),
         h('span', null, b ? APL.round(b.score, 2) + '点' : '—'),
         h('span', { class: 'row' },
@@ -366,9 +367,22 @@
     const parts = imgParts(e, q);
     const box = h('div', null);
     if (parts) {
+      const zoomed = !!APL.store.get('zoom', false);
+      const imgs = h('div', { class: 'q-imgs' + (zoomed ? ' zoomed' : '') });
+      const label = (z) => (z ? '画面の幅に合わせる' : '問題を拡大する');
+      const zbtn = h('button', { type: 'button', class: 'btn small quiet zoom-btn', 'aria-pressed': String(zoomed) }, label(zoomed));
+      zbtn.addEventListener('click', () => {
+        const z = !imgs.classList.contains('zoomed');
+        imgs.classList.toggle('zoomed', z);
+        APL.store.set('zoom', z);
+        zbtn.textContent = label(z);
+        zbtn.setAttribute('aria-pressed', String(z));
+      });
+      box.appendChild(zbtn);
       for (let p = 0; p < parts; p++) {
-        box.appendChild(h('div', { class: 'q-img' }, h('img', { src: imgSrc(e, q, p), alt: examTitle(e) + ' 午前 問' + q + (parts > 1 ? '（' + (p + 1) + '/' + parts + '）' : ''), loading: 'eager', decoding: 'async' })));
+        imgs.appendChild(h('div', { class: 'q-img' }, h('img', { src: imgSrc(e, q, p), alt: examTitle(e) + ' 午前 問' + q + (parts > 1 ? '（' + (p + 1) + '/' + parts + '）' : ''), loading: 'eager', decoding: 'async' })));
       }
+      box.appendChild(imgs);
     } else {
       box.appendChild(h('div', { class: 'box' },
         h('p', { style: { margin: 0 } }, 'この回の問題画像はまだ登録されていません。公式PDFの ', h('b', null, '問' + q), ' を開いて解いてください。'),

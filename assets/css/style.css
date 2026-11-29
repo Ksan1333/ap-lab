@@ -265,8 +265,14 @@ body.redsheet .key.show { color: var(--shu); background: #fde7dc; }
 .q { max-width: 48em; }
 .q-meta { font-size: 13px; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .q-text { font-size: 16.5px; margin: 8px 0 4px; }
-.q-img { border: 1px solid var(--rule-2); margin: 8px 0; background: #fff; }
+.q-img { border: 1px solid var(--rule-2); margin: 8px 0; padding: 8px 10px; background: #fff; }
 .q-img img { display: block; width: 100%; height: auto; }
+.zoom-btn { display: none; }
+@media (max-width: 640px) {
+  .zoom-btn { display: inline-flex; margin-top: 4px; }
+  .q-imgs.zoomed .q-img { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .q-imgs.zoomed .q-img img { width: min(200%, 1152px); max-width: none; }
+}
 .choices { display: grid; gap: 8px; margin: 14px 0; }
 .choice {
   display: grid; grid-template-columns: 2.1em 1fr; align-items: baseline;
