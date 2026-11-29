@@ -11,7 +11,7 @@
      attempt: {t, src:'d'|'x', id, chu, kei, ok:0|1, pick, sec}
      session: {t, end, exam, mode:'sheet', ans, ok, n, score}
      ========================================================= */
-  function blank() { return { v: 1, attempts: [], sessions: [], tags: {} }; }
+  function blank() { return { v: 1, attempts: [], sessions: [], tags: {}, bm: {} }; }
   let cache = null;
   function examChu(id) {
     const m = /^(\w+)-(\d+)$/.exec(id || '');
@@ -25,6 +25,7 @@
         if (!cache || !Array.isArray(cache.attempts)) cache = blank();
         cache.sessions = cache.sessions || [];
         cache.tags = cache.tags || {};
+        cache.bm = cache.bm || {};
       }
       return cache;
     },
@@ -105,11 +106,88 @@
       const ss = new Set(d.sessions.map((s) => s.t + '|' + s.exam));
       (src.sessions || []).forEach((s) => { if (s && !ss.has(s.t + '|' + s.exam)) d.sessions.push(s); });
       Object.assign(d.tags, src.tags || {});
+      Object.keys(src.bm || {}).forEach((k) => { if (!d.bm[k]) d.bm[k] = src.bm[k]; });
       this.save();
       if (o.labSeen) APL.store.set('labSeen', Object.assign(APL.store.get('labSeen', {}), o.labSeen));
       return d.attempts.length;
     },
     reset() { cache = blank(); this.save(); APL.store.remove('labSeen'); },
+  };
+
+  /* =========================================================
+     ブックマーク（t:中分類-小分類 / x:回-問 / o:オリジナル問題ID）
+     ========================================================= */
+  APL.bm = {
+    all() { const d = APL.db.load(); return d.bm || (d.bm = {}); },
+    has(k) { return !!this.all()[k]; },
+    toggle(k) { const m = this.all(); if (m[k]) delete m[k]; else m[k] = Date.now(); APL.db.save(); return !!m[k]; },
+    remove(k) { const m = this.all(); delete m[k]; APL.db.save(); },
+    list() { const m = this.all(); return Object.keys(m).map((k) => ({ k, t: m[k] })).sort((a, b) => b.t - a.t); },
+  };
+  APL.bmButton = function (key, label) {
+    const b = h('button', { type: 'button', class: 'bm-btn' });
+    const paint = () => {
+      const on = APL.bm.has(key);
+      b.setAttribute('aria-pressed', String(on));
+      b.textContent = (on ? '★ ' : '☆ ') + (label || (on ? 'ブックマーク中' : 'ブックマーク'));
+      b.title = on ? 'ブックマークを外す' : '「見直し」に追加する';
+    };
+    b.addEventListener('click', () => { APL.bm.toggle(key); paint(); });
+    paint();
+    return b;
+  };
+
+  /* =========================================================
+     頻出度（過去7回・560問の小分類・論点から集計）
+     EXAM_TAG[回][問-1] = '小分類:論点'
+     ========================================================= */
+  APL.freq = (function () {
+    let idx = null;
+    function build() {
+      idx = { sec: {}, topic: {}, q: {}, chu: {} };
+      (APL.EXAMS || []).forEach((e) => {
+        const tags = (APL.EXAM_TAG || {})[e.id] || [];
+        const chus = (APL.EXAM_CHU || {})[e.id] || [];
+        for (let i = 0; i < 80; i++) {
+          const c = chus[i] || 0;
+          const m = /^(\d+):(.*)$/.exec(tags[i] || '');
+          const s = m ? Number(m[1]) : 0;
+          const t = m ? m[2] : '';
+          const rec = { eid: e.id, q: i + 1, c, s, t };
+          idx.q[e.id + '-' + (i + 1)] = rec;
+          if (!c) continue;
+          idx.chu[c] = (idx.chu[c] || 0) + 1;
+          if (s) { const k = c + '-' + s; (idx.sec[k] || (idx.sec[k] = [])).push(rec); }
+          if (t) { const k = c + '|' + t; idx.topic[k] = (idx.topic[k] || 0) + 1; }
+        }
+      });
+    }
+    const get = () => { if (!idx) build(); return idx; };
+    return {
+      reset() { idx = null; },
+      of(id) { return get().q[id] || null; },
+      chu(c) { return get().chu[c] || 0; },
+      sec(c, s) { const l = get().sec[c + '-' + s] || []; return { n: l.length, list: l }; },
+      topic(c, t) { return t ? get().topic[c + '|' + t] || 0 : 0; },
+      topicsOf(c, s) {
+        const m = {};
+        (get().sec[c + '-' + s] || []).forEach((r) => { if (r.t) m[r.t] = (m[r.t] || 0) + 1; });
+        return Object.keys(m).map((t) => ({ t, n: m[t] })).sort((a, b) => b.n - a.n || (a.t < b.t ? -1 : 1));
+      },
+      isHot(id) { const r = this.of(id); return !!(r && r.t && this.topic(r.c, r.t) >= 3); },
+      stars(n) { return n >= 14 ? '★★★' : n >= 7 ? '★★' : n >= 1 ? '★' : ''; },
+      examShort(eid) { const e = (APL.EXAMS || []).find((x) => x.id === eid); return e ? e.short : eid; },
+      all() { return Object.values(get().q); },
+    };
+  })();
+  /* 過去問1問の頻出表示（論点・出題回数） */
+  APL.freqChip = function (id) {
+    const r = APL.freq.of(id);
+    if (!r || !r.t) return null;
+    const n = APL.freq.topic(r.c, r.t);
+    return h('span', { class: 'freq' + (n >= 3 ? ' hot' : '') },
+      n >= 3 ? h('b', null, '頻出') : null,
+      '論点：' + r.t + '（過去7回で' + n + '問）');
   };
 
   /* 選択肢の並びの偏りをなくす（数値や短い記号の選択肢は並び順を保つ） */
@@ -133,32 +211,76 @@
   function stopwatch() { const t0 = Date.now(); return () => Math.round((Date.now() - t0) / 1000); }
 
   /* =========================================================
-     演習（オリジナル問題）
+     演習（オリジナル問題＋過去問）
+     オリジナル問題：kind 'o'（APL.Q）／過去問：kind 'x'（回-問）
      ========================================================= */
-  function questionsFor(chus) {
-    const set = new Set(chus.map(Number));
-    return (APL.Q || []).filter((q) => set.has(q.chu));
+  (APL.Q || []).forEach((q) => { q.kind = 'o'; });
+  let pastCache = null;
+  function allPast() {
+    if (!pastCache) {
+      pastCache = APL.freq.all().filter((r) => r.c).map((r) => ({ kind: 'x', id: r.eid + '-' + r.q, eid: r.eid, n: r.q, chu: r.c, s: r.s, t: r.t }));
+    }
+    return pastCache;
   }
+  function pool(src) {
+    return (src === 'x' ? [] : (APL.Q || [])).concat(src === 'o' ? [] : allPast());
+  }
+  function questionsFor(chus, src) {
+    const set = new Set(chus.map(Number));
+    return pool(src || 'both').filter((q) => set.has(q.chu));
+  }
+  /* 'x:2025r07a-13' / 'o:c11-03' / 回答記録のID から問題を引く */
+  function itemById(key) {
+    const m = /^([xo]):(.*)$/.exec(key || '');
+    const id = m ? m[2] : key;
+    const kind = m ? m[1] : (/^\d{4}r\d{2}[ah]-\d+$/.test(id) ? 'x' : 'o');
+    if (kind === 'x') return allPast().find((q) => q.id === id) || null;
+    return (APL.Q || []).find((q) => q.id === id) || null;
+  }
+  APL.drillItem = itemById;
   function shuffle(a) {
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
     return a;
   }
+  /* 過去問を含む場合は、問題画像の情報と解説を先に読み込む */
+  function prepare(qs) {
+    const eids = Array.from(new Set(qs.filter((q) => q.kind === 'x').map((q) => q.eid)));
+    if (!eids.length) return Promise.resolve();
+    return loadImgMeta().then(() => Promise.all(eids.map((id) => loadExp(exam(id)))));
+  }
+  function startDrill(main, qs, title) {
+    APL.clear(main);
+    main.appendChild(h('p', { class: 'muted' }, '読み込み中…'));
+    return prepare(qs).then(() => { APL.clear(main); runDrill(main, qs, { title }); });
+  }
+  APL.startDrill = startDrill;
 
   APL.pages.drill = function (main, query) {
+    if (query.ids) {
+      const qs = query.ids.split(',').map(itemById).filter(Boolean);
+      return startDrill(main, qs, query.title || '選んだ問題');
+    }
+    if (query.sec) {
+      const [c, s] = query.sec.split('-').map(Number);
+      const qs = shuffle(allPast().filter((q) => q.chu === c && q.s === s));
+      return startDrill(main, qs, c + ' ' + APL.chuName(c) + '／' + APL.shoName(c, s) + '（過去問）');
+    }
     if (query.chu) {
       const chus = query.chu.split(',').map(Number).filter((n) => APL.CHU[n]);
-      const qs = shuffle(questionsFor(chus));
-      return runDrill(main, qs, { title: chus.map((c) => c + ' ' + APL.chuName(c)).join('、') });
+      let qs = shuffle(questionsFor(chus, query.src || 'both'));
+      qs = qs.slice(0, Number(query.n) || 20);
+      return startDrill(main, qs, chus.map((c) => c + ' ' + APL.chuName(c)).join('、'));
     }
     return drillSetup(main);
   };
 
   function drillSetup(main) {
-    const counts = {};
-    (APL.Q || []).forEach((q) => { counts[q.chu] = (counts[q.chu] || 0) + 1; });
+    const cntO = {}, cntX = {};
+    (APL.Q || []).forEach((q) => { cntO[q.chu] = (cntO[q.chu] || 0) + 1; });
+    allPast().forEach((q) => { cntX[q.chu] = (cntX[q.chu] || 0) + 1; });
     const stats = APL.db.statsByChu();
     main.appendChild(h('h1', { class: 'page-title' }, '演習'));
-    main.appendChild(h('p', { class: 'lead' }, '本サイトのオリジナル問題（全' + (APL.Q || []).length + '問）を分野を選んで解きます。解答するとすぐに解説と、関係する実験室へのリンクが出ます。IPAの過去問は「過去問」から解けます。'));
+    main.appendChild(h('p', { class: 'lead' }, '本サイトのオリジナル問題（' + (APL.Q || []).length + '問）と過去問（' + allPast().length + '問）から、分野を選んで出題します。答えるとすぐに解説と、関係する実験室・教科書へのリンクが出ます。'));
 
     const boxes = [];
     const fs = h('fieldset', null, h('legend', null, '分野'));
@@ -169,7 +291,8 @@
         const cb = h('input', { type: 'checkbox', value: n, checked: true });
         boxes.push(cb);
         const s = stats[n];
-        row.appendChild(h('label', { class: 'check' }, cb, n + ' ' + APL.CHU[n].name, h('span', { class: 'muted small' }, '（' + (counts[n] || 0) + '問' + (s ? '・正答率' + APL.pct(s.ok, s.n) : '') + '）')));
+        row.appendChild(h('label', { class: 'check' }, cb, n + ' ' + APL.CHU[n].name,
+          h('span', { class: 'muted small' }, '（' + (cntO[n] || 0) + '＋過去問' + (cntX[n] || 0) + (s ? '・正答率' + APL.pct(s.ok, s.n) : '') + '）')));
       }));
       grp.appendChild(row);
       fs.appendChild(grp);
@@ -183,29 +306,35 @@
       h('button', { class: 'btn small quiet', type: 'button', onclick: () => selAll(false) }, '全部外す')));
     main.appendChild(fs);
 
+    const segS = APL.segmented({ label: '出題元', value: 'both', items: [{ value: 'both', label: '両方' }, { value: 'o', label: 'オリジナル' }, { value: 'x', label: '過去問' }] });
     const segN = APL.segmented({ label: '出題数', value: '10', items: [{ value: '10', label: '10問' }, { value: '20', label: '20問' }, { value: 'all', label: '全問' }] });
     const segT = APL.segmented({ label: '対象', value: 'all', items: [{ value: 'all', label: 'すべて' }, { value: 'new', label: '未回答だけ' }, { value: 'miss', label: '前回まちがえた問題' }] });
     const segO = APL.segmented({ label: '順番', value: 'rand', items: [{ value: 'rand', label: 'ランダム' }, { value: 'seq', label: '分野順' }] });
+    const hot = h('input', { type: 'checkbox' });
     const msg = h('p', { class: 'err', 'aria-live': 'polite' });
+    const lbl = (t) => h('span', { class: 'small muted', style: { width: '4em' } }, t);
     main.appendChild(h('div', { class: 'stack' },
-      h('div', { class: 'row' }, h('span', { class: 'small muted', style: { width: '4em' } }, '出題数'), segN),
-      h('div', { class: 'row' }, h('span', { class: 'small muted', style: { width: '4em' } }, '対象'), segT),
-      h('div', { class: 'row' }, h('span', { class: 'small muted', style: { width: '4em' } }, '順番'), segO),
+      h('div', { class: 'row' }, lbl('出題元'), segS),
+      h('div', { class: 'row' }, lbl('出題数'), segN),
+      h('div', { class: 'row' }, lbl('対象'), segT),
+      h('div', { class: 'row' }, lbl('順番'), segO),
+      h('label', { class: 'check' }, hot, '頻出の論点だけ（過去7回で3問以上出た論点の過去問）'),
       h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: start }, '始める')),
       msg));
 
     function start() {
       const chus = boxes.filter((b) => b.checked).map((b) => Number(b.value));
-      let qs = questionsFor(chus);
+      let qs = questionsFor(chus, hot.checked ? 'x' : segS.value());
+      if (hot.checked) qs = qs.filter((q) => APL.freq.isHot(q.id));
       const t = segT.value();
       if (t === 'new') qs = qs.filter((q) => !APL.db.lastResult(q.id));
       if (t === 'miss') qs = qs.filter((q) => { const r = APL.db.lastResult(q.id); return r && !r.ok; });
       if (!qs.length) { msg.textContent = '条件に合う問題がありません。分野か対象を変えてください。'; return; }
-      if (segO.value() === 'rand') shuffle(qs); else qs.sort((a, b) => a.chu - b.chu || (a.id < b.id ? -1 : 1));
+      if (segO.value() === 'rand') shuffle(qs);
+      else qs.sort((a, b) => a.chu - b.chu || (a.s || 0) - (b.s || 0) || (a.id < b.id ? -1 : 1));
       const n = segN.value();
       if (n !== 'all') qs = qs.slice(0, Number(n));
-      APL.clear(main);
-      runDrill(main, qs, { title: chus.length === 23 ? '全分野' : chus.length + '分野' });
+      startDrill(main, qs, (chus.length === 23 ? '全分野' : chus.length + '分野') + (hot.checked ? '・頻出' : ''));
     }
   }
 
@@ -218,7 +347,7 @@
     main.appendChild(head);
     main.appendChild(bar);
     main.appendChild(body);
-    if (!qs.length) { body.appendChild(h('p', null, 'この分野の問題はまだありません。')); return; }
+    if (!qs.length) { body.appendChild(h('p', null, '条件に合う問題がありません。')); return; }
     let keyHandler = null;
     show();
 
@@ -228,13 +357,26 @@
       const q = qs[i];
       const lap = stopwatch();
       let answered = false;
+      const past = q.kind === 'x';
+      const e = past ? exam(q.eid) : null;
+      const correct = past ? KANA.indexOf(e.key[q.n - 1]) : q.a;
       body.appendChild(h('div', { class: 'q-meta' },
         h('span', null, (i + 1) + ' / ' + qs.length + '問'),
         h('span', null, q.chu + ' ' + APL.chuName(q.chu)),
-        h('span', null, 'オリジナル問題')));
-      body.appendChild(h('div', { class: 'q-text', html: q.q }));
-      const btns = q.c.map((c, k) => h('button', { class: 'choice', type: 'button', onclick: () => answer(k) }, h('span', { class: 'k' }, KANA[k]), h('span', { html: c })));
-      body.appendChild(h('div', { class: 'choices' }, btns));
+        h('span', null, past ? '過去問 ' + e.short + ' 問' + q.n : 'オリジナル問題'),
+        APL.bmButton((past ? 'x:' : 'o:') + q.id)));
+      let btns;
+      if (past) {
+        const fc = APL.freqChip(q.id);
+        if (fc) body.appendChild(h('p', { class: 'q-freq' }, fc));
+        body.appendChild(questionView(e, q.n));
+        btns = KANA.map((k, j) => h('button', { class: 'choice', type: 'button', 'aria-label': k, onclick: () => answer(j) }, h('span', null, k)));
+        body.appendChild(h('div', { class: 'choices compact' }, btns));
+      } else {
+        body.appendChild(h('div', { class: 'q-text', html: q.q }));
+        btns = q.c.map((c, k) => h('button', { class: 'choice', type: 'button', onclick: () => answer(k) }, h('span', { class: 'k' }, KANA[k]), h('span', { html: c })));
+        body.appendChild(h('div', { class: 'choices' }, btns));
+      }
       const after = h('div', { 'aria-live': 'polite' });
       body.appendChild(after);
       body.appendChild(h('p', { class: 'note' }, 'キーボード：1〜4で選択、Enterで次へ'));
@@ -242,27 +384,40 @@
       function answer(k) {
         if (answered) return;
         answered = true;
-        const ok = k === q.a;
+        const ok = k === correct;
         btns.forEach((b, j) => {
           b.disabled = true;
-          if (j === q.a) b.classList.add('correct');
+          if (j === correct) b.classList.add('correct');
           else if (j === k) b.classList.add('wrong');
         });
-        const rec = { t: Date.now(), src: 'd', id: q.id, chu: q.chu, kei: APL.CHU[q.chu].kei, ok: ok ? 1 : 0, pick: KANA[k], sec: lap() };
+        const rec = past
+          ? { t: Date.now(), src: 'x', id: q.id, chu: q.chu, kei: APL.keiOfQ(q.n), ok: ok ? 1 : 0, pick: KANA[k], sec: lap() }
+          : { t: Date.now(), src: 'd', id: q.id, chu: q.chu, kei: APL.CHU[q.chu].kei, ok: ok ? 1 : 0, pick: KANA[k], sec: lap() };
         APL.db.addAttempt(rec);
         results.push(rec);
-        const lab = q.lab && APL.LABS[q.lab];
+        let expHtml = null, labId = null;
+        if (past) {
+          const ex = APL.EXP && APL.EXP[q.eid] && APL.EXP[q.eid][q.n];
+          if (ex) { expHtml = ex.e || ex; labId = ex.lab; }
+        } else {
+          expHtml = q.e.replace(/\{([0-3])\}/g, (_, x) => KANA[q.pos[x]]);
+          labId = q.lab;
+        }
+        const lab = labId && APL.LABS[labId];
         const nextBtn = h('button', { class: 'btn primary', type: 'button', onclick: next }, i + 1 < qs.length ? '次の問題' : '結果を見る');
-        after.appendChild(h('p', { class: 'verdict ' + (ok ? 'ok' : 'ng') }, ok ? '正解' : '不正解　正解は' + KANA[q.a]));
-        after.appendChild(h('div', { class: 'exp', html: q.e.replace(/\{([0-3])\}/g, (_, k) => KANA[q.pos[k]]) }));
-        after.appendChild(h('div', { class: 'row' }, nextBtn, lab ? h('a', { class: 'btn', href: '#/lab/' + q.lab }, '実験室：' + lab.title) : null));
+        after.appendChild(h('p', { class: 'verdict ' + (ok ? 'ok' : 'ng') }, ok ? '正解' : '不正解　正解は' + KANA[correct]));
+        after.appendChild(expHtml ? h('div', { class: 'exp', html: expHtml }) : h('p', { class: 'note' }, 'この問題の解説はまだありません。'));
+        const textHref = past && q.s ? '#/text/' + q.chu + '?s=' + q.s : '#/text/' + q.chu;
+        after.appendChild(h('div', { class: 'row' }, nextBtn,
+          lab ? h('a', { class: 'btn', href: '#/lab/' + labId }, '実験室：' + lab.title) : null,
+          h('a', { class: 'btn quiet', href: textHref }, '教科書：' + (past && q.s ? APL.shoName(q.chu, q.s) : APL.chuName(q.chu)))));
         nextBtn.focus({ preventScroll: true });
       }
       if (keyHandler) document.removeEventListener('keydown', keyHandler);
-      keyHandler = (e) => {
+      keyHandler = (ev) => {
         if (!document.body.contains(body)) { document.removeEventListener('keydown', keyHandler); return; }
-        if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
-        if (!answered && /^[1-4]$/.test(e.key)) { e.preventDefault(); answer(Number(e.key) - 1); }
+        if (/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName)) return;
+        if (!answered && /^[1-4]$/.test(ev.key)) { ev.preventDefault(); answer(Number(ev.key) - 1); }
       };
       document.addEventListener('keydown', keyHandler);
     }
@@ -283,10 +438,62 @@
       const wrongIds = results.filter((r) => !r.ok).map((r) => r.id);
       body.appendChild(h('div', { class: 'row', style: { marginTop: '14px' } },
         wrongIds.length ? h('button', { class: 'btn primary', type: 'button', onclick: () => { APL.clear(main); runDrill(main, qs.filter((q) => wrongIds.includes(q.id)), { title: 'まちがえた問題' }); } }, 'まちがえた問題をもう一度') : null,
+        h('a', { class: 'btn', href: '#/bm' }, '見直し'),
         h('a', { class: 'btn', href: '#/log' }, '今日の結果'),
         h('a', { class: 'btn', href: '#/drill' }, '分野を選び直す')));
     }
   }
+
+  /* =========================================================
+     見直し（ブックマーク・最近まちがえた問題）
+     ========================================================= */
+  APL.pages.bm = function (main) {
+    main.appendChild(h('h1', { class: 'page-title' }, '見直し'));
+    main.appendChild(h('p', { class: 'lead' }, 'ブックマークした教科書の項目と問題、最近まちがえた問題をまとめて見直せます。ブックマークは教科書や問題の「☆ ブックマーク」で付け外しできます。'));
+    const rerender = () => { APL.clear(main); APL.pages.bm(main); };
+    const rm = (k) => h('button', { class: 'btn small quiet', type: 'button', onclick: () => { APL.bm.remove(k); rerender(); } }, '外す');
+    const label = (q) => (q.kind === 'x' ? '過去問 ' + exam(q.eid).short + ' 問' + q.n + (q.t ? '　' + q.t : '') : 'オリジナル　' + String(q.q).replace(/<[^>]+>/g, '').slice(0, 34) + '…');
+    const href = (q) => (q.kind === 'x' ? '#/exams/' + q.eid + '?q=' + q.n : '#/drill?ids=o:' + q.id);
+    const last = (q) => { const r = APL.db.lastResult(q.id); return r ? (r.ok ? '○' : '×') : '—'; };
+    const list = APL.bm.list();
+
+    const texts = list.filter((b) => b.k[0] === 't');
+    const s1 = h('section', { class: 'sec' }, h('h2', null, '教科書（' + texts.length + '）'));
+    if (!texts.length) s1.appendChild(h('p', { class: 'muted' }, 'まだありません。教科書の各項目の「☆ ブックマーク」で追加できます。'));
+    else {
+      s1.appendChild(h('ul', { class: 'bm-list' }, texts.map((b) => {
+        const [c, s] = b.k.slice(2).split('-').map(Number);
+        return h('li', null, h('a', { href: '#/text/' + c + '?s=' + s }, c + ' ' + APL.chuName(c) + '／' + s + ' ' + APL.shoName(c, s)), ' ', APL.freqBadge(APL.freq.sec(c, s).n), ' ', rm(b.k));
+      })));
+    }
+    main.appendChild(s1);
+
+    const items = list.filter((b) => b.k[0] === 'x' || b.k[0] === 'o').map((b) => ({ k: b.k, q: itemById(b.k) })).filter((x) => x.q);
+    const s2 = h('section', { class: 'sec' }, h('h2', null, '問題（' + items.length + '）'));
+    if (!items.length) s2.appendChild(h('p', { class: 'muted' }, 'まだありません。問題の「☆ ブックマーク」で追加できます。'));
+    else {
+      const all = items.map((x) => x.q);
+      const notOk = all.filter((q) => { const r = APL.db.lastResult(q.id); return !r || !r.ok; });
+      s2.appendChild(h('div', { class: 'row' },
+        h('button', { class: 'btn primary', type: 'button', onclick: () => startDrill(main, all.slice(), 'ブックマークした問題') }, 'まとめて解く（' + all.length + '問）'),
+        notOk.length ? h('button', { class: 'btn', type: 'button', onclick: () => startDrill(main, notOk, 'ブックマーク・未正解') }, '未回答と前回まちがえたものだけ（' + notOk.length + '問）') : null));
+      s2.appendChild(h('div', { class: 'tbl-wrap' }, APL.table(['問題', '分野', '前回', ''], items.map((x) => [
+        h('a', { href: href(x.q) }, label(x.q)), x.q.chu + ' ' + APL.chuName(x.q.chu), last(x.q), rm(x.k)]))));
+    }
+    main.appendChild(s2);
+
+    const lastBy = {};
+    APL.db.load().attempts.forEach((a) => { lastBy[a.id] = a; });
+    const wrong = Object.values(lastBy).filter((a) => !a.ok).sort((a, b) => b.t - a.t).slice(0, 50)
+      .map((a) => itemById((a.src === 'x' ? 'x:' : 'o:') + a.id)).filter(Boolean);
+    const s3 = h('section', { class: 'sec' }, h('h2', null, '最近まちがえた問題（' + wrong.length + '）'));
+    if (!wrong.length) s3.appendChild(h('p', { class: 'muted' }, 'まちがえたままの問題はありません。'));
+    else {
+      s3.appendChild(h('p', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: () => startDrill(main, wrong.slice(), '最近まちがえた問題') }, 'まとめて解き直す（' + wrong.length + '問）')));
+      s3.appendChild(h('ul', { class: 'bm-list' }, wrong.map((q) => h('li', null, h('a', { href: href(q) }, label(q)), h('span', { class: 'muted small' }, '　' + q.chu + ' ' + APL.chuName(q.chu)), ' ', APL.bmButton((q.kind === 'x' ? 'x:' : 'o:') + q.id)))));
+    }
+    main.appendChild(s3);
+  };
 
   /* =========================================================
      過去問（科目A・旧午前）
@@ -426,7 +633,10 @@
       let answered = false;
       body.appendChild(h('div', { class: 'q-meta' },
         h('span', null, APL.KEI[APL.keiOfQ(q)].name),
-        h('span', null, q + ' / 80問')));
+        h('span', null, q + ' / 80問'),
+        APL.bmButton('x:' + id)));
+      const fc = APL.freqChip(id);
+      if (fc) body.appendChild(h('p', { class: 'q-freq' }, fc));
       body.appendChild(questionView(e, q));
       const btns = KANA.map((k, j) => h('button', { class: 'choice', type: 'button', 'aria-label': k, onclick: () => answer(j) }, h('span', null, k)));
       body.appendChild(h('div', { class: 'choices compact' }, btns));
@@ -455,7 +665,10 @@
         const ex = exp && exp[q];
         if (ex) {
           after.appendChild(h('div', { class: 'exp', html: ex.e || ex }));
-          if (ex.lab && APL.LABS[ex.lab]) after.appendChild(h('p', null, h('a', { class: 'btn small', href: '#/lab/' + ex.lab }, '実験室：' + APL.LABS[ex.lab].title)));
+          const fr = APL.freq.of(id);
+          after.appendChild(h('p', { class: 'row' },
+            ex.lab && APL.LABS[ex.lab] ? h('a', { class: 'btn small', href: '#/lab/' + ex.lab }, '実験室：' + APL.LABS[ex.lab].title) : null,
+            fr && fr.c ? h('a', { class: 'btn small quiet', href: '#/text/' + fr.c + (fr.s ? '?s=' + fr.s : '') }, '教科書：' + (fr.s ? APL.shoName(fr.c, fr.s) : APL.chuName(fr.c))) : null));
         } else {
           after.appendChild(h('p', { class: 'note' }, 'この問題の解説はまだありません。'));
         }

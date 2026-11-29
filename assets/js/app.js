@@ -38,7 +38,9 @@
     try {
       if (page === '') { setNav('home'); setTitle(''); renderHome(); }
       else if (page === 'lab') { setNav('home'); await renderLab(parts[1], query); }
+      else if (page === 'text') { setNav('text'); setTitle('教科書'); APL.pages.text(main, parts[1], query); }
       else if (page === 'drill') { setNav('drill'); setTitle('演習'); APL.pages.drill(main, query); }
+      else if (page === 'bm') { setNav('bm'); setTitle('見直し'); APL.pages.bm(main, query); }
       else if (page === 'exams') { setNav('exams'); setTitle('過去問'); APL.pages.exams(main, parts[1], query); }
       else if (page === 'log') { setNav('log'); setTitle('記録'); APL.pages.log(main, parts[1], query); }
       else if (page === 'data') { setNav(''); setTitle('データと出典'); renderData(); }
@@ -81,9 +83,10 @@
     const hero = h('section', { class: 'hero' },
       h('div', null,
         h('h1', { class: 'page-title' }, '応用情報 実験室'),
-        h('p', { class: 'lead' }, '応用情報技術者試験の出題範囲（23分野）を、動かして確かめる学習サイトです。演習と過去問の結果は日ごとに記録されます。'),
+        h('p', { class: 'lead' }, '応用情報技術者試験の出題範囲（23分野・96の小分類）を、教科書で読み、実験室で動かして確かめる学習サイトです。演習と過去問の結果は日ごとに記録されます。'),
         h('div', { class: 'row' },
-          h('a', { class: 'btn primary', href: '#/lab/network' }, L.title + 'を開く'),
+          h('a', { class: 'btn primary', href: '#/text' }, '教科書を読む'),
+          h('a', { class: 'btn', href: '#/lab/network' }, L.title),
           h('a', { class: 'btn', href: '#/drill' }, '演習する'),
           h('a', { class: 'btn', href: '#/exams' }, '過去問を解く')),
         h('p', { class: 'today-line' },
@@ -94,7 +97,7 @@
     main.appendChild(hero);
 
     main.appendChild(h('p', { class: 'note', style: { marginTop: '14px' } },
-      '2026年度から試験はCBT方式です（科目A＝旧午前：多肢選択80問・150分、科目B＝旧午後：記述式・150分）。出題範囲・出題形式・問題数・試験時間は変わりません。'));
+      '2026年度から試験はCBT方式です（科目A＝旧午前：多肢選択80問・150分、科目B＝旧午後：記述式・150分）。出題範囲・出題形式・問題数・試験時間は変わりません。なお、IPAは現行の試験制度を2026年度で終了し、2027年度から新しい制度に移る予定としています。'));
 
     function chuItem(n) {
       const c = APL.CHU[n];
@@ -108,6 +111,7 @@
           h('span', { class: 'toc-stat' },
             s.n ? [h('span', { class: 'meter', 'aria-hidden': 'true' }, h('i', { style: { width: Math.round(rate * 100) + '%' } })), APL.pct(s.ok, s.n) + '（' + s.n + '問）'] : '未回答')),
         h('div', { class: 'toc-labs' },
+          h('a', { href: '#/text/' + n, class: 'toc-text' }, '教科書'),
           c.labs.map((id) => h('a', { href: '#/lab/' + id, class: seen[id] ? 'seen' : null }, APL.LABS[id].title)),
           h('a', { href: '#/drill?chu=' + n, class: 'muted' }, '問題')));
     }
@@ -155,6 +159,7 @@
     const others = chu.labs.filter((x) => x !== id);
     main.appendChild(h('div', { class: 'next-links' },
       h('a', { class: 'btn primary', href: '#/drill?chu=' + meta.chu }, meta.chu + ' ' + chu.name + ' の問題を解く'),
+      h('a', { class: 'btn', href: '#/text/' + meta.chu }, '教科書：' + meta.chu + ' ' + chu.name),
       others.map((x) => h('a', { class: 'btn', href: '#/lab/' + x }, APL.LABS[x].title)),
       h('a', { class: 'btn quiet', href: '#/' }, '目次へ')));
 

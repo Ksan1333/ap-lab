@@ -373,3 +373,52 @@ table.t.compact td, table.t.compact th { padding: 3px 6px; font-size: 13px; }
 .flow .node.on { border-color: var(--ai); background: var(--ai-2); font-weight: 700; }
 .flow .node.done { border-color: var(--ink-3); }
 .flow .arr { color: var(--ink-3); }
+
+/* ---------- 教科書 ---------- */
+.tx-toc { margin: 14px 0 8px; padding: 10px 14px; border: 1px solid var(--rule-2); background: var(--wash); }
+.tx-toc ol { margin: 0; padding-left: 1.6em; }
+.tx-toc li { margin: 3px 0; }
+.tx-sec { margin-top: 34px; scroll-margin-top: 12px; }
+.tx-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; padding-bottom: 6px; border-bottom: 2px solid var(--ink); margin-bottom: 10px; }
+.tx-head h2 { font-size: 20px; margin: 0; display: flex; gap: 10px; align-items: baseline; }
+.tx-no { font-family: var(--mono); color: var(--ai); }
+.tx-head .bm-btn { margin-left: auto; }
+.tx-body { max-width: 46em; line-height: 1.85; }
+.tx-body h3 { font-size: 16.5px; margin: 22px 0 6px; padding-left: 8px; border-left: 4px solid var(--ai); }
+.tx-body h4 { font-size: 15px; margin: 16px 0 4px; }
+.tx-body p { margin: 6px 0; }
+.tx-body ul, .tx-body ol { margin: 6px 0; padding-left: 1.4em; }
+.tx-body li { margin: 3px 0; }
+.tx-body li::marker { color: var(--ai); }
+.tx-body code { font-family: var(--mono); background: var(--wash); padding: 0 4px; border-radius: 2px; font-size: .95em; }
+.tx-tbl { margin: 8px 0; font-size: 14px; }
+.tx-tbl td, .tx-tbl th { vertical-align: top; }
+.tx-tbl td:first-child { white-space: nowrap; }
+.tx-tip { margin: 10px 0; padding: 7px 12px; background: var(--ai-2); border-left: 4px solid var(--ai); }
+.tx-tip::before { content: "試験のポイント　"; font-weight: 700; color: var(--ai-dark); }
+.tx-formula { margin: 10px 0; padding: 7px 12px; border: 1px solid var(--rule); font-family: var(--mono); text-align: center; }
+.tx-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 10px 0; }
+.tx-flow .node { border: 1.5px solid var(--ink); border-radius: 3px; padding: 3px 9px; background: #fff; font-size: 14px; }
+.tx-flow .arr { color: var(--ink-3); }
+.tx-past { margin-top: 12px; border: 1px solid var(--rule-2); padding: 6px 12px; }
+.tx-past summary { cursor: pointer; font-weight: 700; color: var(--ai-dark); }
+.tx-past-list { columns: 2 18em; margin: 6px 0; padding-left: 1.2em; font-size: 14px; }
+.tx-past-list li { break-inside: avoid; }
+.tx-idx { margin: 12px 0 18px; }
+.tx-idx h3 { font-size: 16px; margin: 0 0 4px; }
+.tx-idx-list { margin: 0; padding-left: 1.6em; columns: 2 20em; }
+.tx-idx-list li { margin: 2px 0; break-inside: avoid; }
+.toc-labs .toc-text { font-weight: 700; }
+
+/* ---------- 頻出度・ブックマーク ---------- */
+.freq { display: inline-flex; gap: 6px; align-items: baseline; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; }
+.freq b { color: var(--shu); font-weight: 700; letter-spacing: 1px; }
+.freq.hot { color: var(--ink); }
+.q-freq { margin: 4px 0 2px; }
+.bm-btn { font: inherit; font-size: 13px; padding: 2px 10px; min-height: 28px; border: 1px solid var(--rule); border-radius: 4px; background: #fff; color: var(--ink-2); cursor: pointer; }
+.bm-btn:hover { background: var(--wash); }
+.bm-btn[aria-pressed="true"] { border-color: var(--c4); color: var(--ink); background: #fff8e1; }
+.bm-list { padding-left: 1.2em; }
+.bm-list li { margin: 6px 0; }
+@media (max-width: 640px) { .tx-head .bm-btn { margin-left: 0; } .tx-tbl td:first-child { white-space: normal; } }
+@media (max-width: 640px) { .tx-tbl { font-size: 13px; } .tx-body { line-height: 1.8; } }
