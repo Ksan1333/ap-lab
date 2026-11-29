@@ -93,7 +93,7 @@
       return Object.values(m).sort((a, b) => (a.day < b.day ? 1 : -1));
     },
     exportJSON() {
-      return JSON.stringify({ app: 'ap-lab', version: 1, exported: new Date().toISOString(), db: this.load(), labSeen: APL.store.get('labSeen', {}) });
+      return JSON.stringify({ app: 'ap-lab', version: 1, exported: new Date().toISOString(), db: this.load(), labSeen: APL.store.get('labSeen', {}), labDone: APL.store.get('labDone', {}) });
     },
     importJSON(text) {
       const o = JSON.parse(text);
@@ -109,9 +109,10 @@
       Object.keys(src.bm || {}).forEach((k) => { if (!d.bm[k]) d.bm[k] = src.bm[k]; });
       this.save();
       if (o.labSeen) APL.store.set('labSeen', Object.assign(APL.store.get('labSeen', {}), o.labSeen));
+      if (o.labDone) APL.store.set('labDone', Object.assign(APL.store.get('labDone', {}), o.labDone));
       return d.attempts.length;
     },
-    reset() { cache = blank(); this.save(); APL.store.remove('labSeen'); },
+    reset() { cache = blank(); this.save(); APL.store.remove('labSeen'); APL.store.remove('labDone'); },
   };
 
   /* =========================================================

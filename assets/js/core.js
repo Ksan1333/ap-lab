@@ -122,34 +122,46 @@
    * opts.onStep(i, dir): 描画（dir=1 進む, -1 戻る, 0 ジャンプ）
    * opts.title(i): そのステップの見出し（手順の一覧に使う）
    * opts.delay(i): 自動再生の待ち時間(ms)
-   * 返り値の el は操作の帯と「ステップ i / n」。APL.player に渡すと図の下と見出しの右に分けて置く。
+   * transportEl（速さ・前へ・再生・次へ・最初から）、barEl（進み具合）、statusEl（ステップ i / n）を APL.player が並べる。
    */
   APL.stepper = function (opts) {
     const h = APL.h, s = APL.s;
     let i = 0, timer = null, speed = 1;
     const subs = [];
-    const icon = (d, fill) => s('svg', { viewBox: '0 0 24 24', width: 20, height: 20, 'aria-hidden': 'true', focusable: 'false' },
+    const icon = (d, fill) => s('svg', { viewBox: '0 0 24 24', width: 18, height: 18, 'aria-hidden': 'true', focusable: 'false' },
       s('path', { d, fill: fill ? 'currentColor' : 'none', stroke: 'currentColor', 'stroke-width': fill ? 0 : 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-    const PLAY = 'M8 5.2v13.6L19 12z', PAUSE = 'M7 5h3.6v14H7zM13.4 5H17v14h-3.6z';
+    const PLAY = 'M8 5.2v13.6L19 12z', PAUSE = 'M7 5h3.6v14H7zM13.4 5H17v14h-3.6z', AGAIN = 'M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v4h4';
+    const lbl = (t) => h('span', { class: 'st-lbl' }, t);
     const status = h('span', { class: 'st-status', 'aria-live': 'polite' });
-    const bPlay = h('button', { class: 'st-play', type: 'button', 'aria-label': '再生', title: '再生（スペースキー）', onclick: () => (timer ? stop() : play()) }, icon(PLAY, true));
-    const bPrev = h('button', { class: 'st-btn', type: 'button', 'aria-label': '前へ', title: '前へ（←キー）', onclick: () => { stop(); go(i - 1, -1); } }, icon('M15 5l-7 7 7 7'));
-    const bNext = h('button', { class: 'st-btn st-next', type: 'button', 'aria-label': '次へ', title: '次へ（→キー）', onclick: () => { stop(); go(i + 1, 1); } }, icon('M9 5l7 7-7 7'));
-    const bFirst = h('button', { class: 'st-btn', type: 'button', 'aria-label': '最初から', title: '最初から', onclick: () => { stop(); go(0, 0); } },
-      icon('M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v4h4'));
+    const bPlay = h('button', { class: 'st-play', type: 'button', onclick: () => (timer ? stop() : play()) });
+    const bPrev = h('button', { class: 'st-btn st-prev', type: 'button', 'aria-label': '前へ', title: '前へ（←キー）', onclick: () => { stop(); go(i - 1, -1); } }, icon('M15 5l-7 7 7 7'), lbl('前へ'));
+    const bNext = h('button', { class: 'st-btn st-next', type: 'button', 'aria-label': '次へ', title: '次へ（→キー）', onclick: () => { stop(); go(i + 1, 1); } }, lbl('次へ'), icon('M9 5l7 7-7 7'));
+    const bFirst = h('button', { class: 'st-btn st-first', type: 'button', 'aria-label': '最初から', title: '最初から', onclick: () => { stop(); go(0, 0); } }, icon(AGAIN));
     const bar = h('div', { class: 'st-bar', role: 'slider', tabindex: '0', 'aria-label': '進み具合（押した位置のステップへ移る）', 'aria-valuemin': '1' });
     bar.addEventListener('click', (e) => {
       const r = bar.getBoundingClientRect(), n = opts.total();
       stop();
       go(APL.clamp(Math.floor(((e.clientX - r.left) / r.width) * n), 0, n - 1), 0);
     });
+    bar.addEventListener('keydown', (e) => {
+      if (e.key === 'Home') { e.preventDefault(); stop(); go(0, 0); }
+      else if (e.key === 'End') { e.preventDefault(); stop(); go(opts.total() - 1, 0); }
+    });
     const sel = h('select', { class: 'st-speed', 'aria-label': '自動再生の速さ', title: '自動再生の速さ' },
       [0.5, 1, 2, 4].map((v) => h('option', { value: String(v), selected: v === 1 }, v + '×')));
     sel.addEventListener('change', () => { speed = Number(sel.value) || 1; if (timer) { clearTimeout(timer); tick(); } });
-    const transport = h('div', { class: 'st-transport' }, bPlay, bPrev, bNext, bar, sel, bFirst);
-    const el = h('div', { class: 'stepper' }, transport, status);
+    const transport = h('div', { class: 'st-transport' }, sel, bPrev, bPlay, bNext, bFirst);
+    const el = h('div', { class: 'stepper' }, bar, transport, status);
     let segN = -1, segs = [];
 
+    function drawPlay() {
+      const end = i >= opts.total() - 1;
+      const [d, t, tip] = timer ? [PAUSE, '一時停止', '一時停止（スペースキー）'] : end ? [AGAIN, 'もう一度', '最初からもう一度再生'] : [PLAY, '再生', '再生（スペースキー）'];
+      APL.clear(bPlay).append(icon(d, d !== AGAIN), lbl(t));
+      bPlay.setAttribute('aria-label', t);
+      bPlay.title = tip;
+      bPlay.classList.toggle('on', !!timer);
+    }
     function drawBar(n) {
       if (n !== segN) {
         segN = n;
@@ -170,6 +182,7 @@
       bNext.disabled = i >= n - 1;
       status.textContent = 'ステップ ' + (i + 1) + ' / ' + n;
       drawBar(n);
+      drawPlay();
     }
     function notify() { const n = opts.total(); subs.forEach((f) => f(i, n)); }
     function go(j, dir) {
@@ -191,19 +204,14 @@
     }
     function play() {
       if (i >= opts.total() - 1) go(0, 0);
-      APL.clear(bPlay).appendChild(icon(PAUSE, true));
-      bPlay.setAttribute('aria-label', '一時停止');
-      bPlay.title = '一時停止（スペースキー）';
-      bPlay.classList.add('on');
+      timer = -1;
+      drawPlay();
       tick();
     }
     function stop() {
       clearTimeout(timer);
       timer = null;
-      APL.clear(bPlay).appendChild(icon(PLAY, true));
-      bPlay.setAttribute('aria-label', '再生');
-      bPlay.title = '再生（スペースキー）';
-      bPlay.classList.remove('on');
+      drawPlay();
     }
     function onKey(e) {
       const tag = e.target && e.target.tagName;
@@ -212,11 +220,14 @@
       else if (e.key === 'ArrowLeft') { e.preventDefault(); stop(); go(i - 1, -1); }
       else if ((e.key === ' ' || e.key === 'Spacebar') && tag !== 'BUTTON' && tag !== 'A') { e.preventDefault(); if (timer) stop(); else play(); }
     }
+    drawPlay();
     return {
       el,
       transportEl: transport,
+      barEl: bar,
       statusEl: status,
       get index() { return i; },
+      get playing() { return !!timer; },
       total: () => opts.total(),
       titleOf: (k) => (opts.title ? opts.title(k) : ''),
       go,
@@ -232,63 +243,66 @@
 
   /* ---------- 図と手順の再生画面（手順のある実験室で使う） ---------- */
   /**
+   * 中央に図、右に「ステップの詳細」、下に再生の操作（と o.dock）。手順の一覧は左の実験室の一覧（APL.labFrame）に出す。
    * o.stepper: APL.stepper
-   * o.stage: 図（真ん中に大きく置く）　o.head: 図の上の左側（段階の表示など）　o.foot: 図の下（凡例など）
-   * o.side: 右の「このステップ」に置く説明（各実験室が書き換える）
-   * o.list: false で手順の一覧を出さない（既定は見出しがそろっていれば出す）
-   * o.mark(k): 一覧の k 番目の左端の色（段階の色など）
+   * o.stage: 図　o.head / o.headRight: 図の上の左・右　o.foot: 図の下（凡例など）
+   * o.side: 右の説明（各実験室が書き換える）　o.sideExtra: その下に足す部品
+   * o.badge(i): 「ステップ i / n」の横に出す札　o.sideTitle(i): 右の見出し（既定は「ステップの詳細」、最後は「まとめ」）
+   * o.ctrl: 再生の操作の左に置く部品　o.dock: 操作の下に置く部品（表など）
+   * o.list: false で手順の一覧を出さない　o.group(k): {key, title, color} を返すと、同じ key の続きを1行にまとめる
+   * o.complete(i, n): 最後まで進めたとみなすか（既定は最後のステップ）　o.sideState(i, n): 'ok'・'stop' で見出しの色を変える
    */
   APL.player = function (o) {
     const h = APL.h;
     const st = o.stepper;
+    const frame = APL.labFrame && APL.labFrame.active ? APL.labFrame : null;
+    const hasHead = !!(o.head || o.headRight);
     const stage = h('div', { class: 'pl-stage' },
-      h('div', { class: 'pl-head' }, h('div', { class: 'pl-head-l' }, o.head || null), st.statusEl),
-      h('div', { class: 'pl-fig' }, o.stage),
-      o.foot ? h('div', { class: 'pl-foot' }, o.foot) : null,
-      st.transportEl);
-    const ol = h('ol', { class: 'pl-steps' });
-    const count = h('span', { class: 'muted' });
-    const listBox = h('div', { class: 'pl-list', hidden: true }, h('div', { class: 'pl-list-h' }, '手順の一覧', count), ol);
-    const side = h('aside', { class: 'pl-side', 'aria-label': 'このステップの説明' },
-      h('div', { class: 'pl-side-h' }, 'このステップ'),
-      h('div', { class: 'pl-now' }, o.side),
-      o.sideExtra || null,
-      listBox);
+      hasHead ? h('div', { class: 'pl-head' }, h('div', { class: 'pl-head-l' }, o.head || null), o.headRight ? h('div', { class: 'pl-head-r' }, o.headRight) : null) : null,
+      h('div', { class: 'pl-fig gridbg' }, o.stage),
+      o.foot ? h('div', { class: 'pl-foot' }, o.foot) : null);
+    const num = h('span', { class: 'pl-num' });
+    const badge = h('span', { class: 'pl-badge' });
+    const title = h('h2', { class: 'pl-side-t' }, 'ステップの詳細');
+    const ovBtn = h('button', { class: 'pl-ov-btn', type: 'button', 'aria-pressed': 'false', title: 'この実験室のねらいと要点', onclick: () => showOv(ovBox.hidden) }, '概要');
+    const ovBox = h('div', { class: 'pl-ov', hidden: true });
+    const now = h('div', { class: 'pl-now' }, h('div', { class: 'pl-meta' }, num, badge), o.side, o.sideExtra || null);
+    const side = h('aside', { class: 'pl-side', 'aria-label': 'ステップの詳細' },
+      h('div', { class: 'pl-side-h' }, title, frame ? ovBtn : null),
+      h('div', { class: 'pl-side-in' }, now, ovBox));
+    const ctrl = h('div', { class: 'pl-ctrl' }, st.barEl,
+      h('div', { class: 'pl-ctrl-row' }, h('div', { class: 'pl-ctrl-l' }, o.ctrl || null, st.statusEl), st.transportEl));
+    const dock = o.dock ? h('div', { class: 'pl-dock' }, o.dock) : null;
     const keys = h('p', { class: 'pl-keys' }, '← → キーで1手ずつ、スペースキーで再生・一時停止できます（先に図の中を一度押します）');
-    const el = h('div', { class: 'player-wrap' }, h('div', { class: 'player' }, stage, side), keys);
-    let sig = '', items = [];
-    function build(n) {
-      const titles = Array.from({ length: n }, (_, k) => String(st.titleOf(k) || ''));
-      const s2 = n + '\u0001' + titles.join('\u0001');
-      if (s2 === sig) return;
-      sig = s2;
-      APL.clear(ol);
-      items = [];
-      const distinct = new Set(titles.filter(Boolean)).size;
-      const show = o.list !== false && n > 1 && n <= 80 && distinct >= Math.max(2, Math.ceil(n * 0.6));
-      listBox.hidden = !show;
-      if (!show) return;
-      count.textContent = '（' + n + '）';
-      titles.forEach((t, k) => {
-        const li = h('li', null, h('button', { type: 'button', onclick: () => { st.stop(); st.go(k, 0); } },
-          h('span', { class: 'pl-no' }, String(k + 1).padStart(2, '0')), h('span', { class: 'pl-t' }, t)));
-        const mk = o.mark ? o.mark(k) : null;
-        if (mk) li.style.setProperty('--mk', mk);
-        items.push(li);
-        ol.appendChild(li);
-      });
+    const wrap = h('div', { class: 'player' + (dock ? ' has-dock' : '') }, stage, side, ctrl, dock);
+    const el = h('div', { class: 'player-wrap' }, wrap, keys);
+    let last = -1;
+
+    function showOv(on) {
+      if (on && !ovBox.firstChild && frame) ovBox.appendChild(frame.overview());
+      ovBox.hidden = !on;
+      now.hidden = on;
+      ovBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      ovBtn.textContent = on ? 'ステップへ戻る' : '概要';
+      title.textContent = on ? '概要' : sideTitle(st.index, st.total());
     }
+    function sideTitle(i, n) { return o.sideTitle ? o.sideTitle(i, n) : i === n - 1 && n > 1 ? 'まとめ' : 'ステップの詳細'; }
     function sync(i, n) {
-      build(n);
-      items.forEach((li, k) => { li.classList.toggle('cur', k === i); li.classList.toggle('done', k < i); });
-      const cur = items[i];
-      if (cur && !listBox.hidden) {
-        const top = cur.offsetTop;
-        if (top < ol.scrollTop || top + cur.offsetHeight > ol.scrollTop + ol.clientHeight) ol.scrollTop = Math.max(0, top - ol.clientHeight / 3);
-      }
+      num.textContent = 'ステップ ' + (i + 1) + ' / ' + n;
+      APL.clear(badge);
+      const b = o.badge ? o.badge(i) : null;
+      if (b) badge.appendChild(b);
+      if (!ovBox.hidden && i !== last) showOv(false);
+      title.textContent = ovBox.hidden ? sideTitle(i, n) : '概要';
+      const state = o.sideState ? o.sideState(i, n) : i === n - 1 && n > 1 ? 'ok' : '';
+      if (state) side.dataset.state = state; else delete side.dataset.state;
+      last = i;
+      if (frame) frame.update(api, i, n);
     }
+    const api = { el, stage, side, stepper: st, group: o.group || null, list: o.list, mark: o.mark || null, complete: o.complete || null };
+    if (frame) frame.attach(api);
     st.on(sync);
-    return { el, stage, side };
+    return api;
   };
 
   /* ---------- 色 ---------- */
@@ -430,6 +444,147 @@
     },
   };
 
+  /* ---------- 斜め上から見た機器（等角の線画） ----------
+     世界座標 (x, y, z)：x は画面の右下、y は左下、z は上へ。原点は機器の床の中心。 */
+  const K = Math.cos(Math.PI / 6);
+  const ip = (x, y, z) => [(x - y) * K, (x + y) * 0.5 - (z || 0)];
+  const poly = (pts) => 'M' + pts.map((p) => APL.round(p[0], 2) + ' ' + APL.round(p[1], 2)).join(' L') + ' Z';
+  const line = (pts) => 'M' + pts.map((p) => APL.round(p[0], 2) + ' ' + APL.round(p[1], 2)).join(' L');
+  /** 直方体（床の中心が原点）。右の面・左の面・上の面を描く */
+  function isoBox(g, w, d, hh, z0, cls, ox, oy) {
+    const x0 = (ox || 0) - w / 2, x1 = (ox || 0) + w / 2, y0 = (oy || 0) - d / 2, y1 = (oy || 0) + d / 2, z1 = (z0 || 0) + hh;
+    const c = cls ? ' ' + cls : '';
+    g.appendChild(s('path', { class: 'iso-r' + c, d: poly([ip(x1, y0, z0), ip(x1, y1, z0), ip(x1, y1, z1), ip(x1, y0, z1)]) }));
+    g.appendChild(s('path', { class: 'iso-l' + c, d: poly([ip(x0, y1, z0), ip(x1, y1, z0), ip(x1, y1, z1), ip(x0, y1, z1)]) }));
+    g.appendChild(s('path', { class: 'iso-t' + c, d: poly([ip(x0, y0, z1), ip(x1, y0, z1), ip(x1, y1, z1), ip(x0, y1, z1)]) }));
+  }
+  /** 平面 y=Y（左の面）に貼る座標系：u は右、v は下（v = -z） */
+  const faceL = (Y) => `matrix(${K} 0.5 0 1 ${APL.round(-Y * K, 2)} ${APL.round(Y * 0.5, 2)})`;
+  /** 平面 x=X（右の面）に貼る座標系：u は右（-y）、v は下 */
+  const faceR = (X) => `matrix(${K} -0.5 0 1 ${APL.round(X * K, 2)} ${APL.round(X * 0.5, 2)})`;
+  /** 平面 z=Z（上の面）に貼る座標系 */
+  const faceT = (Z) => `matrix(${K} 0.5 ${-K} 0.5 0 ${-Z})`;
+  /** 機器の名前とアドレス。o.label が 'right' なら右横に、ほかは下に置く */
+  function isoLabel(g, o, dy) {
+    const right = o.label === 'right';
+    const x = right ? o.lx || 32 : 0, y = right ? o.ly || -26 : dy, anchor = right ? 'start' : 'middle';
+    if (o.name) g.appendChild(s('text', { class: 'iso-name', x, y, 'text-anchor': anchor }, o.name));
+    const lines = o.sub ? (Array.isArray(o.sub) ? o.sub : [o.sub]) : [];
+    lines.forEach((t, k) => g.appendChild(s('text', { class: 'iso-sub', x, y: y + 17 + k * 15, 'text-anchor': anchor }, t)));
+  }
+  APL.iso = {
+    p: ip,
+    K,
+    box: isoBox,
+    faceL, faceR, faceT,
+    /** ノートPC。g.screen に画面の中身を描ける（u: -26..26, v: -40..-8） */
+    laptop(x, y, o = {}) {
+      const g = s('g', { class: 'iso-dev iso-laptop', transform: `translate(${x},${y})` });
+      isoBox(g, 66, 46, 4, 0);
+      isoBox(g, 66, 3, 46, 4, 'lid', 0, -21.5);
+      const sc = s('g', { transform: faceL(-20) });
+      sc.appendChild(s('rect', { class: 'iso-display', x: -29, y: -46, width: 58, height: 38, rx: 1.5 }));
+      const screen = s('g', { class: 'iso-screen' });
+      sc.appendChild(screen);
+      g.appendChild(sc);
+      const kb = s('g', { transform: faceT(4) });
+      kb.appendChild(s('rect', { class: 'iso-key', x: -27, y: -15, width: 54, height: 21, rx: 1.5 }));
+      [-8, -1].forEach((yy) => kb.appendChild(s('path', { class: 'iso-thin', d: `M-24 ${yy} H24` })));
+      kb.appendChild(s('rect', { class: 'iso-key', x: -9, y: 10, width: 18, height: 8, rx: 1 }));
+      g.appendChild(kb);
+      isoLabel(g, o, 48);
+      g.screen = screen;
+      return g;
+    },
+    /** アンテナ付きの家庭用ルータ（Wi-Fiのアクセスポイントを兼ねる） */
+    wifi(x, y, o = {}) {
+      const g = s('g', { class: 'iso-dev iso-wifi', transform: `translate(${x},${y})` });
+      isoBox(g, 60, 36, 13, 0);
+      [[-20, -12], [20, -12]].forEach(([ax, ay]) => {
+        g.appendChild(s('path', { class: 'iso-ant', d: line([ip(ax, ay, 13), ip(ax, ay, 44)]) }));
+      });
+      const fr = s('g', { transform: faceR(30) });
+      for (let k = 0; k < 4; k++) fr.appendChild(s('circle', { class: 'iso-led', cx: -12 + k * 7, cy: -6.5, r: 1.8 }));
+      g.appendChild(fr);
+      const fl = s('g', { transform: faceL(18) });
+      fl.appendChild(s('path', { class: 'iso-thin', d: 'M-22 -6.5 H6' }));
+      g.appendChild(fl);
+      // 電波
+      const w = s('g', { class: 'iso-wave', transform: 'translate(0,-50)' });
+      [9, 16, 23].forEach((r) => w.appendChild(s('path', { d: `M${-r * 0.8} ${-r * 0.35} Q0 ${-r * 0.95} ${r * 0.8} ${-r * 0.35}` })));
+      g.appendChild(w);
+      isoLabel(g, o, 40);
+      return g;
+    },
+    /** ルータ（円筒に4つの矢印） */
+    router(x, y, o = {}) {
+      const g = s('g', { class: 'iso-dev iso-router', transform: `translate(${x},${y})` });
+      const r = 25, hh = 14;
+      const rx = r * Math.SQRT2 * K, ry = r * Math.SQRT1_2;
+      g.appendChild(s('path', { class: 'iso-r', d: `M${-rx} ${-hh} L${-rx} 0 A${rx} ${ry} 0 0 0 ${rx} 0 L${rx} ${-hh} Z` }));
+      g.appendChild(s('ellipse', { class: 'iso-t', cx: 0, cy: -hh, rx, ry }));
+      const top = s('g', { transform: faceT(hh), class: 'iso-arrows' });
+      // 4つの矢印（2つは中心へ、2つは外へ）
+      top.appendChild(s('path', { d: 'M-17 -3 H-5 M-9 -7 L-5 -3 L-9 1  M17 3 H5 M9 -1 L5 3 L9 7  M-3 5 V17 M-7 13 L-3 17 L1 13  M3 -5 V-17 M-1 -13 L3 -17 L7 -13' }));
+      g.appendChild(top);
+      isoLabel(g, o, 32);
+      return g;
+    },
+    /** サーバ（縦長の箱） */
+    server(x, y, o = {}) {
+      const g = s('g', { class: 'iso-dev iso-server', transform: `translate(${x},${y})` });
+      const H = o.h || 62, units = o.units || 3;
+      isoBox(g, 38, 38, H, 0);
+      const fl = s('g', { transform: faceL(19) });
+      const fr = s('g', { transform: faceR(19) });
+      const uh = (H - 8) / units;
+      for (let k = 0; k < units; k++) {
+        const v = -H + 4 + k * uh;
+        fl.appendChild(s('rect', { class: 'iso-unit', x: -15, y: v + 1.5, width: 30, height: uh - 3, rx: 1 }));
+        fl.appendChild(s('circle', { class: 'iso-led', cx: -10, cy: v + uh / 2, r: 1.7 }));
+        fl.appendChild(s('path', { class: 'iso-thin', d: `M-3 ${v + uh / 2} H11` }));
+        fr.appendChild(s('path', { class: 'iso-thin', d: `M-14 ${v + uh} H14` }));
+      }
+      g.appendChild(fl); g.appendChild(fr);
+      if (o.tag) {
+        const tp = s('g', { transform: faceT(H) });
+        tp.appendChild(s('text', { class: 'iso-tag', x: 0, y: 4, 'text-anchor': 'middle' }, o.tag));
+        g.appendChild(tp);
+      }
+      isoLabel(g, o, 36);
+      return g;
+    },
+    /** 床の板（区域）。x0..x1・y0..y1 は世界座標 */
+    plate(x0, x1, y0, y1, label, o = {}) {
+      const g = s('g', { class: 'iso-plate' + (o.cls ? ' ' + o.cls : '') });
+      g.appendChild(s('path', { class: 'iso-plate-l', d: poly([ip(x0, y1, 0), ip(x1, y1, 0), ip(x1, y1, -5), ip(x0, y1, -5)]) }));
+      g.appendChild(s('path', { class: 'iso-plate-r', d: poly([ip(x1, y0, 0), ip(x1, y1, 0), ip(x1, y1, -5), ip(x1, y0, -5)]) }));
+      g.appendChild(s('path', { class: 'iso-plate-t', d: poly([ip(x0, y0, 0), ip(x1, y0, 0), ip(x1, y1, 0), ip(x0, y1, 0)]) }));
+      if (label) {
+        const [lx, ly] = ip(x0, y0, 0);
+        g.appendChild(s('text', { class: 'iso-zone', x: lx, y: ly - 10, 'text-anchor': 'middle' }, label));
+      }
+      return g;
+    },
+    /** パケットの名札（色の点＋文字） */
+    badge(text, color, o = {}) {
+      const g = s('g', { class: 'iso-badge' + (o.cls ? ' ' + o.cls : '') });
+      const w = Math.max(44, measure(text, o.size || 14) + 30), hh = o.size ? o.size + 14 : 28;
+      g.appendChild(s('rect', { class: 'iso-badge-bg', x: -w / 2, y: -hh / 2, width: w, height: hh, rx: hh / 2, style: 'stroke:' + color }));
+      g.appendChild(s('circle', { cx: -w / 2 + 13, cy: 0, r: 4.5, fill: color }));
+      g.appendChild(s('text', { class: 'iso-badge-t', x: -w / 2 + 23, y: (o.size || 14) * 0.36, style: o.size ? 'font-size:' + o.size + 'px' : null }, text));
+      g.w = w;
+      return g;
+    },
+  };
+  /** 文字の幅の目安（等幅のゴシック：半角 0.5em・全角 1em） */
+  function measure(t, size) {
+    let n = 0;
+    for (const ch of String(t)) n += /[\u0000-ÿ]/.test(ch) ? 0.5 : 1;
+    return n * size;
+  }
+  APL.measure = measure;
+
   /* ---------- 簡易グラフ ---------- */
   function niceTicks(min, max, n) {
     const span = max - min || 1;
@@ -549,6 +704,7 @@
       const it = items.find((x) => x.id === id);
       cleanup = it.render(body) || null;
       onChange && onChange(id);
+      if (APL.labFrame && APL.labFrame.sync) APL.labFrame.sync();
     }
     const el = h('div', null, bar, body);
     select(initial || items[0].id);

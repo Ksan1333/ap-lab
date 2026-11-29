@@ -41,10 +41,10 @@
           svg.appendChild(s('text', { x: P[k][0], y: P[k][1] + 5, 'text-anchor': 'middle', class: 'svg-text b' }, k === 'X' ? '製品X' : '部品' + k));
         });
         APL.clear(fig).appendChild(svg);
-        APL.clear(out).appendChild(APL.table(['品目', '総所要量', '在庫', '正味所要量', '必要な週', '発注する週'], rows.map((r) => ({
+        APL.clear(out).appendChild(h('div', { class: 'tbl-wrap' }, APL.table(['品目', '総所要量', '在庫', '正味所要量', '必要な週', '発注する週'], rows.map((r) => ({
           cells: [r.item === 'X' ? '製品X' : '部品' + r.item + '<span class="muted small">（' + r.parent + '）</span>', r.gross, r.inv, '<b>' + r.net + '</b>', r.when, r.net > 0 ? (r.order < 1 ? '<span style="color:var(--ng)">' + r.order + '（間に合わない）</span>' : '<b>' + r.order + '</b>') : '—'],
           cls: r.order < 1 && r.net > 0 ? 'hl' : '',
-        }))));
+        })))));
         out.appendChild(h('p', { class: 'small muted', html: '正味所要量 = 総所要量 − 在庫。子部品の総所要量 = 親の正味所要量 × 1個あたりの使用数。発注は必要な週から調達期間だけ前倒しします。' }));
         // 時間展開
         const weeks = Array.from({ length: st.week }, (_, k) => k + 1);
