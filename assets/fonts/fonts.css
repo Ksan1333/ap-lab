@@ -1,0 +1,6 @@
+/* BIZ UDPGothic・BIZ UDGothic（SIL Open Font License 1.1。OFL.txt を参照）。
+   このサイトで使う文字だけに減らして同梱しています（tools/build_offline.py で作成） */
+@font-face { font-family: "BIZ UDPGothic"; font-style: normal; font-weight: 400; font-display: swap; src: url("BIZUDPGothic-Regular.woff2") format("woff2"); }
+@font-face { font-family: "BIZ UDPGothic"; font-style: normal; font-weight: 700; font-display: swap; src: url("BIZUDPGothic-Bold.woff2") format("woff2"); }
+@font-face { font-family: "BIZ UDGothic"; font-style: normal; font-weight: 400; font-display: swap; src: url("BIZUDGothic-Regular.woff2") format("woff2"); }
+@font-face { font-family: "BIZ UDGothic"; font-style: normal; font-weight: 700; font-display: swap; src: url("BIZUDGothic-Bold.woff2") format("woff2"); }

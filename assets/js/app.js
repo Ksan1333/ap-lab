@@ -44,7 +44,7 @@
       else if (page === 'hot') { setNav('text'); setTitle('頻出の論点'); APL.pages.hot(main, query); }
       else if (page === 'exams') { setNav('exams'); setTitle('過去問'); APL.pages.exams(main, parts[1], query); }
       else if (page === 'log') { setNav('log'); setTitle('記録'); APL.pages.log(main, parts[1], query); }
-      else if (page === 'data') { setNav(''); setTitle('データと出典'); renderData(); }
+      else if (page === 'data') { setNav(''); setTitle('オフライン・記録・出典'); renderData(); }
       else { setNav(''); main.appendChild(h('p', 'ページが見つかりません。')); main.appendChild(h('a', { href: '#/' }, '目次へ戻る')); }
     } catch (e) {
       console.error(e);
@@ -91,6 +91,7 @@
           h('a', { class: 'btn', href: '#/drill' }, '演習する'),
           h('a', { class: 'btn', href: '#/exams' }, '過去問を解く'),
           h('a', { class: 'btn', href: '#/hot' }, '頻出の論点')),
+        h('p', { class: 'small' }, h('a', { href: '#/data' }, 'Wi-Fiでダウンロードしておき、外ではデータ通信なしで使う')),
         h('p', { class: 'today-line' },
           '今日の記録：',
           td.n ? [h('b', null, td.n + '問'), '　正答率 ', h('b', null, APL.pct(td.ok, td.n)), '　', h('a', { href: '#/log' }, '今日の結果')]
@@ -172,7 +173,8 @@
 
   /* ---------- データと出典 ---------- */
   function renderData() {
-    main.appendChild(h('h1', { class: 'page-title' }, 'データと出典'));
+    main.appendChild(h('h1', { class: 'page-title' }, 'オフライン・記録・出典'));
+    if (APL.offline) main.appendChild(APL.offline.section());
     const sec1 = h('section', { class: 'sec' },
       h('h2', null, '記録のバックアップ'),
       h('p', { class: 'prose' }, '回答の記録は、このブラウザの中（localStorage）だけに保存されます。別の端末やブラウザとは共有されません。ブラウザのデータを消すと記録も消えるため、ときどき書き出して保存してください。'));
@@ -249,4 +251,5 @@
   });
   initRedSheet();
   render();
+  if (APL.offline) setTimeout(() => APL.offline.autoCheck(), 1500);
 })();
