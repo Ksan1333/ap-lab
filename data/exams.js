@@ -9,7 +9,7 @@
       qs: 'https://www.ipa.go.jp/shiken/mondai-kaiotu/nl10bi0000009lh8-att/2025r07a_ap_am_qs.pdf',
       ans: 'https://www.ipa.go.jp/shiken/mondai-kaiotu/nl10bi0000009lh8-att/2025r07a_ap_am_ans.pdf',
       key: 'エイイウイイアエイアイウアイエイウイエアアウエウウイエアイウアアイエエイウアエアアアウイアエイイエエアエウアアアイエウイアエイウイウウイアイイイウエウエイエアア' },
-    { id: '2025r07h', era: '令和7年度', season: '春期', short: 'R7春',
+    { id: '2025r07h', era: '令和7年度', season: '春期', short: 'R7春', exp: true,
       qs: 'https://www.ipa.go.jp/shiken/mondai-kaiotu/nl10bi0000009lh8-att/2025r07h_ap_am_qs.pdf',
       ans: 'https://www.ipa.go.jp/shiken/mondai-kaiotu/nl10bi0000009lh8-att/2025r07h_ap_am_ans.pdf',
       key: 'エアイイウウウウエアエイエイウアエウイイウウウエウイアイイイエウアウウイイウウイイイウウアアイエウイエイエウイウアウウアイアエウアイウアウウイエウエウエウイイエ' },
