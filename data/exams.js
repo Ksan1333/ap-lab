@@ -29,7 +29,7 @@
       qs: 'https://www.ipa.go.jp/shiken/mondai-kaiotu/ps6vr70000010d6y-att/2023r05h_ap_am_qs.pdf',
       ans: 'https://www.ipa.go.jp/shiken/mondai-kaiotu/ps6vr70000010d6y-att/2023r05h_ap_am_ans.pdf',
       key: 'アアアウウエアイウイアアイイエエウアエアイアエエウウエアエアイウウエイアウウウイアイエエエウウイイエエアイエエイウイアエアアウエアエウイイウイウエウウアエイエエ' },
-    { id: '2022r04a', era: '令和4年度', season: '秋期', short: 'R4秋',
+    { id: '2022r04a', era: '令和4年度', season: '秋期', short: 'R4秋', exp: true,
       qs: 'https://www.ipa.go.jp/shiken/mondai-kaiotu/gmcbt80000008smf-att/2022r04a_ap_am_qs.pdf',
       ans: 'https://www.ipa.go.jp/shiken/mondai-kaiotu/gmcbt80000008smf-att/2022r04a_ap_am_ans.pdf',
       key: 'イエアイイエエイイエイウウエアイウウウウウエウアエイイウウイウアウエエウアウアイイイアイイアイイエウウイエウイウイエウアエイウイエエエウイエウイウイエウイウエア' },
