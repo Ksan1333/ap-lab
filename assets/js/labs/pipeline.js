@@ -54,7 +54,7 @@
       let mode = 'ideal', n = 6, fwd = false, cyc = 1, total = 10, data = null;
       const note = h('p', { class: 'small' });
       const canvas = h('div', { class: 'canvas scroll' });
-      const now = h('div', { class: 'panel' });
+      const now = h('div', { class: 'pl-now-box' });
       const formula = h('div', { class: 'panel' });
       const nSl = APL.slider({ label: '命令数 n', min: 1, max: 12, value: n, onInput: (v) => { n = v; rebuild(); } });
       const fwdBox = h('label', { class: 'check' }, h('input', { type: 'checkbox', onchange: (e) => { fwd = e.target.checked; rebuild(); } }), 'フォワーディングあり');
@@ -65,9 +65,8 @@
         fwdBox));
       root.appendChild(h('div', { style: { maxWidth: '520px' } }, nSl));
       root.appendChild(note);
-      root.appendChild(stepper.el);
-      root.appendChild(canvas);
-      root.appendChild(h('div', { class: 'grid2', style: { marginTop: '14px' } }, now, formula));
+      root.appendChild(APL.player({ stepper, stage: canvas, side: now, list: false }).el);
+      root.appendChild(formula);
       stepper.bindKeys(root);
 
       function rebuild() {

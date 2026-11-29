@@ -97,13 +97,11 @@
       const stepper = APL.stepper({ total: () => steps.length, title: (i) => steps[i].t, onStep: draw, delay: () => 2200 });
       root.appendChild(h('div', { class: 'toolbar' }, APL.segmented({ label: '方式', value: mode, items: Object.keys(MODES).map((k) => ({ value: k, label: MODES[k].label })), onChange: (v) => { mode = v; steps = MODES[v].steps; tamperBox.style.display = MODES[v].tamper ? '' : 'none'; stepper.reset(); } }), tamperBox));
       tamperBox.style.display = 'none';
-      root.appendChild(stepper.el);
-      root.appendChild(fig);
-      root.appendChild(h('div', { style: { marginTop: '12px' } }, note));
-      root.appendChild(h('div', { class: 'legend', style: { marginTop: '8px' } },
+      const legend = h('div', { class: 'legend' },
         h('span', null, '塗りつぶしの鍵：秘密鍵（本人だけが持つ）'), h('span', null, '白抜きの鍵：公開鍵（誰でも入手できる）'),
         h('span', null, h('i', { class: 'sq', style: { background: COL.A } }), 'Aの鍵'), h('span', null, h('i', { class: 'sq', style: { background: COL.B } }), 'Bの鍵'),
-        h('span', null, h('i', { class: 'sq', style: { background: COL.K } }), '共通鍵'), h('span', null, h('i', { class: 'sq', style: { background: COL.C } }), '認証局')));
+        h('span', null, h('i', { class: 'sq', style: { background: COL.K } }), '共通鍵'), h('span', null, h('i', { class: 'sq', style: { background: COL.C } }), '認証局'));
+      root.appendChild(APL.player({ stepper, stage: fig, foot: legend, side: note }).el);
       root.appendChild(keyCount());
       stepper.bindKeys(root);
 

@@ -94,8 +94,7 @@
           APL.table(['社員番号', '氏名', '部署コード', '給与'], EMP.map((e) => [e.id, e.name, N(e.dept), e.pay])),
           APL.table(['部署コード', '部署名'], DEPT.map((d) => [d.code, d.dname]))));
       root.appendChild(base);
-      root.appendChild(stepper.el);
-      root.appendChild(h('div', { class: 'grid2' }, h('div', { class: 'stack' }, sqlBox, note), out));
+      root.appendChild(APL.player({ stepper, stage: h('div', { class: 'grid2' }, sqlBox, out), side: note, list: false }).el);
       stepper.bindKeys(root);
       function draw(i) {
         const q = QUERIES[key], st = steps[i];

@@ -45,7 +45,7 @@
       let sim = null;
       const inp = h('input', { type: 'text', value: '7 0 1 2 0 3 0 4 2 3 0 3 2', style: { width: '18em' }, 'aria-label': 'ページ参照列' });
       const grid = h('div', { class: 'tbl-wrap' });
-      const note = h('p', { class: 'small', 'aria-live': 'polite', style: { minHeight: '1.5em' } });
+      const note = h('p', { 'aria-live': 'polite', style: { minHeight: '3em', margin: 0 } });
       const cmp = h('div');
       const stepper = APL.stepper({ total: () => refs.length + 1, title: (i) => (i === 0 ? '開始前' : i + '番目の参照'), onStep: draw, delay: () => 800 });
       inp.addEventListener('change', run);
@@ -55,9 +55,7 @@
       root.appendChild(h('div', { class: 'toolbar' }, h('label', { class: 'numfield' }, '参照列', inp),
         h('button', { class: 'btn small', type: 'button', onclick: () => { inp.value = '7 0 1 2 0 3 0 4 2 3 0 3 2'; run(); } }, '標準の例'),
         h('button', { class: 'btn small', type: 'button', onclick: () => { inp.value = '1 2 3 4 1 2 5 1 2 3 4 5'; run(); } }, 'FIFOの異常（3枠と4枠で比較）')));
-      root.appendChild(stepper.el);
-      root.appendChild(note);
-      root.appendChild(grid);
+      root.appendChild(APL.player({ stepper, stage: grid, side: note, list: false }).el);
       root.appendChild(h('div', { class: 'sec' }, h('h2', null, '方式ごとのページフォールト回数'), cmp));
       stepper.bindKeys(root);
 

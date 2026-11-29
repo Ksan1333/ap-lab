@@ -63,17 +63,15 @@
       const fdBox = h('div');
       const view = h('div', { class: 'grid2' });
       const stepper = APL.stepper({ total: () => STEPS.length, title: (i) => STEPS[i].t, onStep: draw, delay: () => 3000 });
-      root.appendChild(stepper.el);
-      root.appendChild(h('div', { class: 'grid2' }, note, fdBox));
-      root.appendChild(h('p', { class: 'note' }, '実線の下線：主キー　破線の下線：外部キー（他の表の主キーを参照）　黄色：異常の例に関係する行'));
-      root.appendChild(view);
+      root.appendChild(APL.player({ stepper, stage: view, side: note, sideExtra: fdBox,
+        foot: h('p', { class: 'note', style: { margin: 0 } }, '実線の下線：主キー　破線の下線：外部キー（他の表の主キーを参照）　黄色：異常の例に関係する行') }).el);
       stepper.bindKeys(root);
       function draw(i) {
         const st = STEPS[i];
         APL.clear(note).appendChild(h('h4', null, st.t));
         note.appendChild(h('p', null, st.d));
         APL.clear(fdBox);
-        if (st.fd.length) fdBox.appendChild(h('div', { class: 'panel' }, h('h3', null, '関数従属（A → B：Aが決まればBが決まる）'), h('ul', { style: { margin: 0, paddingLeft: '1.2em' } }, st.fd.map((x) => h('li', { class: 'mono', style: { fontSize: '13.5px' } }, x)))));
+        if (st.fd.length) fdBox.appendChild(h('div', { class: 'pl-sub' }, h('h3', null, '関数従属（A → B：Aが決まればBが決まる）'), h('ul', { style: { margin: 0, paddingLeft: '1.2em' } }, st.fd.map((x) => h('li', { class: 'mono', style: { fontSize: '13.5px' } }, x)))));
         if (st.anomaly) fdBox.appendChild(h('p', { class: 'small', style: { color: 'var(--shu)', marginTop: '8px' } }, '残っている問題：' + st.anomaly));
         APL.clear(view);
         st.render().forEach((t) => view.appendChild(t));

@@ -107,9 +107,7 @@
     const board = h('div', { class: 'grid3', style: { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' } });
     const note = h('div', { class: 'explain' });
     const stepper = APL.stepper({ total: () => STEPS.length, title: (i) => STEPS[i].t, onStep: draw, delay: () => 2400 });
-    el.appendChild(stepper.el);
-    el.appendChild(note);
-    el.appendChild(h('div', { style: { marginTop: '12px', overflowX: 'auto' } }, board));
+    el.appendChild(APL.player({ stepper, stage: h('div', { style: { overflowX: 'auto' } }, board), side: note }).el);
     function draw(i) {
       const st = STEPS[i];
       APL.clear(note).appendChild(h('h4', null, st.t, h('span', { class: 'small muted', style: { fontWeight: 400, marginLeft: '10px' } }, '担当：' + st.who)));

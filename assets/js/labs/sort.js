@@ -134,7 +134,7 @@
       let steps = [];
       const info = h('p', { class: 'small' });
       const counters = h('p', { class: 'result' });
-      const note = h('p', { class: 'small muted', 'aria-live': 'polite', style: { minHeight: '1.5em', margin: '4px 0' } });
+      const note = h('p', { 'aria-live': 'polite', style: { minHeight: '3em', margin: '0 0 10px' } });
       const canvas = h('div', { class: 'canvas' });
       const stepper = APL.stepper({ total: () => steps.length, title: () => '', onStep: draw, delay: () => 420 });
 
@@ -160,17 +160,14 @@
         h('button', { class: 'btn small', type: 'button', onclick: () => newData('near') }, 'ほぼ整列済み'),
         h('button', { class: 'btn small', type: 'button', onclick: () => newData('rev') }, '逆順')));
       root.appendChild(info);
-      root.appendChild(stepper.el);
-      root.appendChild(canvas);
-      root.appendChild(note);
-      root.appendChild(counters);
-      root.appendChild(h('div', { class: 'legend' },
+      const legend = h('div', { class: 'legend' },
         h('span', null, h('i', { class: 'sq', style: { background: '#c8d4e8' } }), '未確定'),
         h('span', null, h('i', { class: 'sq', style: { background: APL.C[3] } }), '比較中'),
         h('span', null, h('i', { class: 'sq', style: { background: APL.C[1] } }), '交換・移動'),
         h('span', null, h('i', { class: 'sq', style: { background: APL.C[4] } }), 'ピボット・最小候補'),
         h('span', null, h('i', { class: 'sq', style: { background: 'var(--ai)' } }), '確定'),
-        h('span', null, h('i', { class: 'sq', style: { background: '#fff', border: '1px solid var(--ink)' } }), '下線：処理中の範囲')));
+        h('span', null, h('i', { class: 'sq', style: { background: '#fff', border: '1px solid var(--ink)' } }), '下線：処理中の範囲'));
+      root.appendChild(APL.player({ stepper, stage: canvas, foot: legend, side: h('div', null, note, counters), list: false }).el);
       root.appendChild(h('div', { class: 'sec' }, h('h2', null, '計算量のまとめ'),
         APL.table(['方式', '平均', '最悪', '安定性'], Object.values(ALGOS).map((A) => [A.name, A.avg, A.worst, A.stable]))));
       stepper.bindKeys(root);

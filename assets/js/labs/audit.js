@@ -26,10 +26,7 @@
       const note = h('div', { class: 'explain' });
       const dd = h('div', { class: 'grid2' });
       const stepper = APL.stepper({ total: () => STEPS.length, title: (i) => STEPS[i].n, onStep: draw, delay: () => 2600 });
-      root.appendChild(stepper.el);
-      root.appendChild(flow);
-      root.appendChild(h('div', { style: { marginTop: '12px' } }, note));
-      root.appendChild(h('div', { style: { marginTop: '10px' } }, dd));
+      root.appendChild(APL.player({ stepper, stage: h('div', { class: 'stack' }, flow, dd), side: note }).el);
       root.appendChild(quiz());
       stepper.bindKeys(root);
       function draw(i) {

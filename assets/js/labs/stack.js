@@ -87,9 +87,7 @@
         ['(2+3)*(7-4)', '2+3*4-8/2', '(1+2)*3-4/(5-3)', '8-(3-1)*2'].map((x) => h('button', { class: 'btn small', type: 'button', onclick: () => { inp.value = x; load(); } }, x))));
       root.appendChild(h('p', { class: 'note' }, '整数と + − × ÷（* と /）、かっこが使えます。'));
       root.appendChild(err);
-      root.appendChild(stepper.el);
-      root.appendChild(note);
-      root.appendChild(view);
+      root.appendChild(APL.player({ stepper, stage: view, side: note, list: false }).el);
       stepper.bindKeys(root);
 
       function stackSvg(items, label) {

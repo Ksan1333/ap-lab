@@ -20,9 +20,7 @@
       const flow = h('div', { class: 'flow' });
       const note = h('div', { class: 'explain' });
       const stepper = APL.stepper({ total: () => STEPS.length, title: (i) => STEPS[i].t, onStep: draw, delay: () => 2600 });
-      root.appendChild(stepper.el);
-      root.appendChild(flow);
-      root.appendChild(h('div', { style: { marginTop: '12px' } }, note));
+      root.appendChild(APL.player({ stepper, stage: flow, side: note }).el);
       root.appendChild(sla());
       stepper.bindKeys(root);
       function draw(i) {

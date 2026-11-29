@@ -58,7 +58,7 @@
     let steps = [];
     const inp = h('input', { type: 'text', value: '0 4 0 4 1 5 1 5', style: { width: '16em' }, 'aria-label': '参照するブロック番号の列' });
     const view = h('div');
-    const note = h('p', { class: 'small', 'aria-live': 'polite', style: { minHeight: '1.5em' } });
+    const note = h('p', { 'aria-live': 'polite', style: { minHeight: '3em', margin: 0 } });
     const stepper = APL.stepper({ total: () => steps.length, title: (i) => (i === 0 ? '開始前' : (i) + '回目の参照'), onStep: draw, delay: () => 900 });
     inp.addEventListener('change', run);
     el.appendChild(h('div', { class: 'toolbar' },
@@ -68,9 +68,7 @@
       h('button', { class: 'btn small', type: 'button', onclick: () => { inp.value = '0 1 2 3 0 1 2 3 4 0'; run(); } }, '繰り返し'),
       h('button', { class: 'btn small', type: 'button', onclick: () => { inp.value = '0 1 2 3 4 5 6 7'; run(); } }, '一度ずつ')));
     el.appendChild(h('p', { class: 'note' }, 'キャッシュは4ライン（1ラインに1ブロック）。セットアソシアティブは2セット×2ウェイ。置換はLRU（最後に使われたのが最も古いものを追い出す）。'));
-    el.appendChild(stepper.el);
-    el.appendChild(note);
-    el.appendChild(view);
+    el.appendChild(APL.player({ stepper, stage: view, side: note, list: false }).el);
     stepper.bindKeys(el);
 
     function run() {

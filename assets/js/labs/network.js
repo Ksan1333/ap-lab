@@ -423,19 +423,62 @@
         },
       });
 
+      const pktList = h('div', { class: 'pk-list' });
+      const player = APL.player({
+        stepper, head: chips, stage: canvas, side: explain,
+        mark: (k) => (steps[k] ? APL.C[PHC[steps[k].ph]] : null),
+      });
       root.appendChild(h('div', { class: 'toolbar' }, fbox));
-      root.appendChild(stepper.el);
-      root.appendChild(chips);
-      root.appendChild(h('div', { style: { marginTop: '8px' } }, canvas));
-      root.appendChild(h('div', { class: 'grid2', style: { marginTop: '14px' } },
-        h('div', { class: 'stack' }, explain, pktPanel),
-        h('div', { class: 'stack' }, pcPanel, homePanel)));
+      root.appendChild(player.el);
+      root.appendChild(h('div', { class: 'grid2 pk-area' },
+        h('div', { class: 'panel' }, h('h3', null, 'パケットの一覧', h('small', null, 'ここまでに流れたもの。行を押すと右に中身が出ます')), pktList),
+        pktPanel));
+      root.appendChild(h('h2', { class: 'lab-h2' }, '機器の表', h('small', null, 'ステップごとに書き換わる行が黄色になります')));
+      root.appendChild(h('div', { class: 'grid2' }, pcPanel, homePanel));
       root.appendChild(h('p', { class: 'note', style: { marginTop: '10px' } }, 'IPアドレスは説明用に予約された番号（RFC 5737）、MACアドレスも説明用の範囲（RFC 7042）です。無線LAN区間のフレームには実際には宛先・送信元以外のアドレス欄もありますが、ここでは宛先MAC・送信元MACだけを示します。'));
       stepper.bindKeys(root);
 
       let lastPkt = null;
+      let selPk = null;
+
+      /* ここまでに流れたパケットの一覧（行を押すと中身を表示） */
+      function drawPktList(i) {
+        const ks = [];
+        for (let k = 0; k <= i; k++) if (steps[k].pkt) ks.push(k);
+        APL.clear(pktList);
+        if (!ks.length) { pktList.appendChild(h('p', { class: 'small muted', style: { margin: 0 } }, 'まだパケットは流れていません。「次へ」で進めてください。')); return; }
+        const cur = selPk != null ? selPk : (steps[i].pkt ? i : ks[ks.length - 1]);
+        let curTr = null;
+        const ep = (ip, pt) => ip + (pt != null ? ':' + pt : '');
+        const t = h('table', { class: 't compact pk-table' },
+          h('thead', h('tr', h('th', 'No.'), h('th', '段階'), h('th', 'パケット'), h('th', '送信元 → 宛先'), h('th', 'TTL'))),
+          h('tbody', ks.map((k) => {
+            const p = steps[k].pkt;
+            const ph = PH.find((x) => x.id === steps[k].ph) || PH[0];
+            const tr = h('tr', { class: (k === cur ? 'sel' : '') + (k === i ? ' now' : ''), tabindex: '0', 'aria-selected': k === cur ? 'true' : 'false',
+              onclick: () => pick(k), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); pick(k); } } },
+            h('td', { class: 'num' }, String(k + 1)),
+            h('td', null, h('span', { class: 'chip' }, h('i', { style: { background: APL.C[steps[k].icmp ? 7 : ph.c] } }), ph.name)),
+            h('td', null, p.name),
+            h('td', { class: 'mono' }, ep(p.sip, p.sport) + ' → ' + ep(p.dip, p.dport)),
+            h('td', { class: 'mono num' }, p.ttl != null ? String(p.ttl) : '—'));
+            if (k === cur) curTr = tr;
+            return tr;
+          })));
+        pktList.appendChild(t);
+        if (curTr) {
+          const top = curTr.offsetTop;
+          if (top < pktList.scrollTop + 30 || top > pktList.scrollTop + pktList.clientHeight - 30) pktList.scrollTop = Math.max(0, top - pktList.clientHeight / 2);
+        }
+      }
+      function pick(k) {
+        selPk = k;
+        renderPacket(steps[k].pkt, lastPktFor(k), k);
+        drawPktList(stepper.index);
+      }
 
       function renderStep(i, dir) {
+        selPk = null;
         const st = steps[i];
         const cur = stateAt(steps, i);
         const prev = i > 0 ? stateAt(steps, i - 1) : initState();
@@ -455,7 +498,8 @@
         if (st.stop) explain.appendChild(h('div', { class: 'stopmsg' }, st.stop));
         if (st.done) explain.appendChild(h('div', { class: 'okmsg' }, 'example.com が表示されました（全' + steps.length + 'ステップ）'));
         // パケット
-        renderPacket(st.pkt, lastPktFor(i));
+        renderPacket(st.pkt, lastPktFor(i), i);
+        drawPktList(i);
         // 表
         renderPC(cur, prev, st.hl || {});
         renderHome(cur, prev, st.hl || {});
@@ -527,10 +571,11 @@
       }
 
       /* パケットの表 */
-      function renderPacket(p, prevP) {
+      function renderPacket(p, prevP, k) {
         APL.clear(pktPanel);
-        pktPanel.appendChild(h('h3', null, 'いま流れているパケット'));
-        if (!p) { pktPanel.appendChild(h('p', { class: 'muted small', style: { margin: 0 } }, 'このステップでは機器の中で処理しているだけで、パケットは流れていません。')); return; }
+        const now = k === stepper.index;
+        pktPanel.appendChild(h('h3', null, 'パケットの中身', h('small', null, p ? (now ? 'いま流れているパケット（No.' + (k + 1) + '）' : 'No.' + (k + 1) + ' のパケット') : '')));
+        if (!p) { pktPanel.appendChild(h('p', { class: 'muted small', style: { margin: 0 } }, 'このステップでは機器の中で処理しているだけで、パケットは流れていません。左の一覧から、前に流れたパケットを選べます。')); return; }
         const port = (ip, pt) => ip + (pt != null ? '<span class="muted">:' + pt + '</span>' : '');
         const chg = (k) => prevP && String(prevP[k]) !== String(p[k]) ? 'hl' : '';
         const rows = [

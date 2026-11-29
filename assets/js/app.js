@@ -33,6 +33,7 @@
     APL.tip.hide();
     const { parts, query } = parseHash();
     APL.clear(main);
+    main.classList.remove('lab-page');
     window.scrollTo(0, 0);
     const page = parts[0] || '';
     try {
@@ -132,14 +133,58 @@
   }
 
   /* ---------- 実験室ページ ---------- */
+  /** 「実験室を選ぶ」：全部の実験室を系・分野ごとに並べ、名前や説明で絞り込む */
+  function labPicker(id) {
+    const ico = APL.s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' },
+      APL.s('path', { d: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+    const q = h('input', { type: 'search', placeholder: '実験室を探す（例：DNS、ソート、EVM）', 'aria-label': '実験室を探す' });
+    const list = h('div');
+    function draw() {
+      const t = q.value.trim().toLowerCase();
+      APL.clear(list);
+      let n = 0;
+      ['T', 'M', 'S'].forEach((kei) => {
+        const rows = [];
+        Object.keys(APL.CHU).forEach((c) => {
+          const ch = APL.CHU[c];
+          if (ch.kei !== kei) return;
+          const labs = ch.labs.filter((x) => !t || (APL.LABS[x].title + ' ' + APL.LABS[x].lead + ' ' + ch.name).toLowerCase().indexOf(t) >= 0);
+          if (!labs.length) return;
+          n += labs.length;
+          rows.push(h('div', { class: 'chu-row' }, h('span', null, c + ' ' + ch.name),
+            h('div', null, labs.map((x) => h('a', { href: '#/lab/' + x, class: x === id ? 'on' : null, 'aria-current': x === id ? 'page' : null }, APL.LABS[x].title)))));
+        });
+        if (rows.length) { list.appendChild(h('div', { class: 'kei-h' }, APL.KEI[kei].name)); rows.forEach((r) => list.appendChild(r)); }
+      });
+      if (!n) list.appendChild(h('p', { class: 'empty' }, '見つかりませんでした。別のことばで探してください。'));
+    }
+    q.addEventListener('input', draw);
+    draw();
+    const closeBtn = h('button', { class: 'btn small quiet lab-pop-close', type: 'button', onclick: () => { det.open = false; det.querySelector('summary').focus(); } }, '閉じる');
+    const det = h('details', { class: 'lab-pick' },
+      h('summary', { title: '全部の実験室から選ぶ' }, ico, '実験室を選ぶ', h('span', { class: 'muted', style: { fontWeight: 400 } }, Object.keys(APL.LABS).length + '種類')),
+      h('div', { class: 'lab-pop' }, h('div', { class: 'lab-pop-top' }, q, closeBtn), list));
+    det.addEventListener('toggle', () => { if (det.open && window.matchMedia('(hover: hover)').matches) setTimeout(() => q.focus(), 0); });
+    det.addEventListener('keydown', (e) => { if (e.key === 'Escape' && det.open) { det.open = false; det.querySelector('summary').focus(); } });
+    return det;
+  }
+
   async function renderLab(id, query) {
     const meta = APL.LABS[id];
     if (!meta) { main.appendChild(h('p', '実験室が見つかりません。')); return; }
     const chu = APL.CHU[meta.chu];
     setTitle(meta.title);
-    main.appendChild(h('p', { class: 'crumb' },
-      h('a', { href: '#/' }, '目次'), '　/　', APL.KEI[chu.kei].name, '　/　', meta.chu + ' ' + chu.name));
-    main.appendChild(h('h1', { class: 'page-title' }, meta.title));
+    main.classList.add('lab-page');
+    main.appendChild(h('div', { class: 'labbar' },
+      labPicker(id),
+      h('p', { class: 'crumb' }, h('a', { href: '#/' }, '目次'), '　/　', APL.KEI[chu.kei].name, '　/　', h('a', { href: '#/text/' + meta.chu }, meta.chu + ' ' + chu.name)),
+      chu.labs.length > 1 ? h('div', { class: 'lab-sibs', role: 'navigation', 'aria-label': 'この分野の実験室' },
+        chu.labs.map((x) => h('a', { class: 'lab-sib' + (x === id ? ' on' : ''), href: '#/lab/' + x, 'aria-current': x === id ? 'page' : null }, APL.LABS[x].title))) : null));
+    main.appendChild(h('div', { class: 'lab-title' },
+      h('h1', { class: 'page-title' }, meta.title),
+      h('div', { class: 'acts' },
+        h('a', { class: 'btn', href: '#/text/' + meta.chu }, '教科書を読む'),
+        h('a', { class: 'btn primary', href: '#/drill?chu=' + meta.chu }, 'この分野の問題を解く'))));
     main.appendChild(h('p', { class: 'lead' }, meta.lead));
     const box = h('div', { class: 'lab', tabindex: '-1' }, h('p', { class: 'muted' }, '読み込み中…'));
     main.appendChild(box);
@@ -159,12 +204,12 @@
         h('h2', null, '要点', h('small', null, '朱色の語句は「赤シート」で隠せます')),
         h('div', { html: def.points })));
     }
-    const others = chu.labs.filter((x) => x !== id);
-    main.appendChild(h('div', { class: 'next-links' },
-      h('a', { class: 'btn primary', href: '#/drill?chu=' + meta.chu }, meta.chu + ' ' + chu.name + ' の問題を解く'),
-      h('a', { class: 'btn', href: '#/text/' + meta.chu }, '教科書：' + meta.chu + ' ' + chu.name),
-      others.map((x) => h('a', { class: 'btn', href: '#/lab/' + x }, APL.LABS[x].title)),
-      h('a', { class: 'btn quiet', href: '#/' }, '目次へ')));
+    const ids = Object.keys(APL.LABS);
+    const k = ids.indexOf(id);
+    const prevId = ids[k - 1], nextId = ids[k + 1];
+    main.appendChild(h('nav', { class: 'lab-pn', 'aria-label': '前後の実験室' },
+      prevId ? h('a', { class: 'prev', href: '#/lab/' + prevId }, h('span', null, '前の実験室'), APL.LABS[prevId].title) : null,
+      nextId ? h('a', { class: 'next', href: '#/lab/' + nextId }, h('span', null, '次の実験室'), APL.LABS[nextId].title) : null));
 
     const seen = APL.store.get('labSeen', {});
     seen[id] = APL.today();
@@ -243,6 +288,10 @@
   }
 
   window.addEventListener('hashchange', render);
+  /* 「実験室を選ぶ」の外を押したら閉じる */
+  document.addEventListener('click', (e) => {
+    document.querySelectorAll('details.lab-pick[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; });
+  });
   /* 今のページと同じリンク（例：見直しから始めた演習の「見直し」）でも表示し直す */
   document.addEventListener('click', (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

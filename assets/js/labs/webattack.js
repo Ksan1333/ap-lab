@@ -151,9 +151,7 @@
     ];
     const stepper = APL.stepper({ total: () => STEPS.length, title: (i) => STEPS[i].t, onStep: draw, delay: () => 2200 });
     el.appendChild(h('div', { class: 'toolbar' }, h('label', { class: 'check' }, h('input', { type: 'checkbox', onchange: (e) => { token = e.target.checked; stepper.reset(); } }), '対策：送金フォームにトークンを埋め込み、照合する')));
-    el.appendChild(stepper.el);
-    el.appendChild(fig);
-    el.appendChild(h('div', { style: { marginTop: '10px' } }, note));
+    el.appendChild(APL.player({ stepper, stage: fig, side: note }).el);
     function draw(i) {
       const lanes = [['利用者のブラウザ', 110], ['銀行サイト', 400], ['罠サイト', 650]];
       const svg = s('svg', { viewBox: '0 0 760 320', style: 'min-width:600px', role: 'img', 'aria-label': 'CSRFの流れ' });

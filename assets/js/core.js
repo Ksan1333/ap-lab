@@ -116,30 +116,62 @@
   APL.labs = APL.labs || {};
   APL.registerLab = function (id, def) { APL.labs[id] = def; };
 
-  /* ---------- ステップ操作（前へ／次へ／自動再生） ---------- */
+  /* ---------- ステップ操作（再生・前へ・次へ・進み具合・速さ） ---------- */
   /**
    * opts.total(): ステップ数
    * opts.onStep(i, dir): 描画（dir=1 進む, -1 戻る, 0 ジャンプ）
-   * opts.title(i): 現在ステップの見出し
+   * opts.title(i): そのステップの見出し（手順の一覧に使う）
    * opts.delay(i): 自動再生の待ち時間(ms)
+   * 返り値の el は操作の帯と「ステップ i / n」。APL.player に渡すと図の下と見出しの右に分けて置く。
    */
   APL.stepper = function (opts) {
-    const h = APL.h;
-    let i = 0, timer = null;
+    const h = APL.h, s = APL.s;
+    let i = 0, timer = null, speed = 1;
+    const subs = [];
+    const icon = (d, fill) => s('svg', { viewBox: '0 0 24 24', width: 20, height: 20, 'aria-hidden': 'true', focusable: 'false' },
+      s('path', { d, fill: fill ? 'currentColor' : 'none', stroke: 'currentColor', 'stroke-width': fill ? 0 : 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+    const PLAY = 'M8 5.2v13.6L19 12z', PAUSE = 'M7 5h3.6v14H7zM13.4 5H17v14h-3.6z';
     const status = h('span', { class: 'st-status', 'aria-live': 'polite' });
-    const bFirst = h('button', { class: 'btn', type: 'button', onclick: () => go(0, 0) }, '最初から');
-    const bPrev = h('button', { class: 'btn', type: 'button', onclick: () => go(i - 1, -1) }, '前へ');
-    const bNext = h('button', { class: 'btn primary', type: 'button', onclick: () => go(i + 1, 1) }, '次へ');
-    const bPlay = h('button', { class: 'btn', type: 'button', 'aria-pressed': 'false', onclick: () => (timer ? stop() : play()) }, '自動再生');
-    const el = h('div', { class: 'stepper' }, h('div', { class: 'st-buttons' }, bFirst, bPrev, bNext, bPlay), status);
+    const bPlay = h('button', { class: 'st-play', type: 'button', 'aria-label': '再生', title: '再生（スペースキー）', onclick: () => (timer ? stop() : play()) }, icon(PLAY, true));
+    const bPrev = h('button', { class: 'st-btn', type: 'button', 'aria-label': '前へ', title: '前へ（←キー）', onclick: () => { stop(); go(i - 1, -1); } }, icon('M15 5l-7 7 7 7'));
+    const bNext = h('button', { class: 'st-btn st-next', type: 'button', 'aria-label': '次へ', title: '次へ（→キー）', onclick: () => { stop(); go(i + 1, 1); } }, icon('M9 5l7 7-7 7'));
+    const bFirst = h('button', { class: 'st-btn', type: 'button', 'aria-label': '最初から', title: '最初から', onclick: () => { stop(); go(0, 0); } },
+      icon('M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v4h4'));
+    const bar = h('div', { class: 'st-bar', role: 'slider', tabindex: '0', 'aria-label': '進み具合（押した位置のステップへ移る）', 'aria-valuemin': '1' });
+    bar.addEventListener('click', (e) => {
+      const r = bar.getBoundingClientRect(), n = opts.total();
+      stop();
+      go(APL.clamp(Math.floor(((e.clientX - r.left) / r.width) * n), 0, n - 1), 0);
+    });
+    const sel = h('select', { class: 'st-speed', 'aria-label': '自動再生の速さ', title: '自動再生の速さ' },
+      [0.5, 1, 2, 4].map((v) => h('option', { value: String(v), selected: v === 1 }, v + '×')));
+    sel.addEventListener('change', () => { speed = Number(sel.value) || 1; if (timer) { clearTimeout(timer); tick(); } });
+    const transport = h('div', { class: 'st-transport' }, bPlay, bPrev, bNext, bar, sel, bFirst);
+    const el = h('div', { class: 'stepper' }, transport, status);
+    let segN = -1, segs = [];
 
+    function drawBar(n) {
+      if (n !== segN) {
+        segN = n;
+        APL.clear(bar);
+        bar.classList.toggle('cont', n > 60);
+        segs = n > 60 ? [bar.appendChild(h('span', { class: 'fill' }))] : Array.from({ length: n }, () => bar.appendChild(h('span')));
+      }
+      if (n > 60) segs[0].style.width = ((i + 1) / n) * 100 + '%';
+      else segs.forEach((sg, k) => { sg.className = k < i ? 'done' : k === i ? 'cur' : ''; });
+      bar.setAttribute('aria-valuemax', String(n));
+      bar.setAttribute('aria-valuenow', String(i + 1));
+      bar.setAttribute('aria-valuetext', 'ステップ ' + (i + 1) + ' / ' + n);
+    }
     function refresh() {
       const n = opts.total();
       bPrev.disabled = i <= 0;
       bFirst.disabled = i <= 0;
       bNext.disabled = i >= n - 1;
-      status.textContent = (i + 1) + ' / ' + n + '　' + (opts.title ? opts.title(i) : '');
+      status.textContent = 'ステップ ' + (i + 1) + ' / ' + n;
+      drawBar(n);
     }
+    function notify() { const n = opts.total(); subs.forEach((f) => f(i, n)); }
     function go(j, dir) {
       const n = opts.total();
       j = APL.clamp(j, 0, n - 1);
@@ -147,43 +179,116 @@
       i = j;
       refresh();
       opts.onStep(i, dir);
+      notify();
       if (i >= n - 1) stop();
+    }
+    function tick() {
+      timer = setTimeout(() => {
+        if (i >= opts.total() - 1) { stop(); return; }
+        go(i + 1, 1);
+        if (timer) tick();
+      }, (opts.delay ? opts.delay(i) : 1600) / speed);
     }
     function play() {
       if (i >= opts.total() - 1) go(0, 0);
-      bPlay.textContent = '停止';
-      bPlay.setAttribute('aria-pressed', 'true');
-      const tick = () => {
-        timer = setTimeout(() => {
-          if (i >= opts.total() - 1) { stop(); return; }
-          go(i + 1, 1);
-          if (timer) tick();
-        }, opts.delay ? opts.delay(i) : 1600);
-      };
+      APL.clear(bPlay).appendChild(icon(PAUSE, true));
+      bPlay.setAttribute('aria-label', '一時停止');
+      bPlay.title = '一時停止（スペースキー）';
+      bPlay.classList.add('on');
       tick();
     }
     function stop() {
       clearTimeout(timer);
       timer = null;
-      bPlay.textContent = '自動再生';
-      bPlay.setAttribute('aria-pressed', 'false');
+      APL.clear(bPlay).appendChild(icon(PLAY, true));
+      bPlay.setAttribute('aria-label', '再生');
+      bPlay.title = '再生（スペースキー）';
+      bPlay.classList.remove('on');
     }
     function onKey(e) {
-      if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
-      if (e.key === 'ArrowRight') { e.preventDefault(); go(i + 1, 1); }
-      else if (e.key === 'ArrowLeft') { e.preventDefault(); go(i - 1, -1); }
+      const tag = e.target && e.target.tagName;
+      if (/INPUT|SELECT|TEXTAREA/.test(tag)) return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); stop(); go(i + 1, 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); stop(); go(i - 1, -1); }
+      else if ((e.key === ' ' || e.key === 'Spacebar') && tag !== 'BUTTON' && tag !== 'A') { e.preventDefault(); if (timer) stop(); else play(); }
     }
     return {
       el,
+      transportEl: transport,
+      statusEl: status,
       get index() { return i; },
+      total: () => opts.total(),
+      titleOf: (k) => (opts.title ? opts.title(k) : ''),
       go,
       next: () => go(i + 1, 1),
       prev: () => go(i - 1, -1),
-      reset() { stop(); i = 0; refresh(); opts.onStep(0, 0); },
+      reset() { stop(); i = 0; refresh(); opts.onStep(0, 0); notify(); },
       stop,
       refresh,
+      on(f) { subs.push(f); },
       bindKeys(root) { root.addEventListener('keydown', onKey); },
     };
+  };
+
+  /* ---------- 図と手順の再生画面（手順のある実験室で使う） ---------- */
+  /**
+   * o.stepper: APL.stepper
+   * o.stage: 図（真ん中に大きく置く）　o.head: 図の上の左側（段階の表示など）　o.foot: 図の下（凡例など）
+   * o.side: 右の「このステップ」に置く説明（各実験室が書き換える）
+   * o.list: false で手順の一覧を出さない（既定は見出しがそろっていれば出す）
+   * o.mark(k): 一覧の k 番目の左端の色（段階の色など）
+   */
+  APL.player = function (o) {
+    const h = APL.h;
+    const st = o.stepper;
+    const stage = h('div', { class: 'pl-stage' },
+      h('div', { class: 'pl-head' }, h('div', { class: 'pl-head-l' }, o.head || null), st.statusEl),
+      h('div', { class: 'pl-fig' }, o.stage),
+      o.foot ? h('div', { class: 'pl-foot' }, o.foot) : null,
+      st.transportEl);
+    const ol = h('ol', { class: 'pl-steps' });
+    const count = h('span', { class: 'muted' });
+    const listBox = h('div', { class: 'pl-list', hidden: true }, h('div', { class: 'pl-list-h' }, '手順の一覧', count), ol);
+    const side = h('aside', { class: 'pl-side', 'aria-label': 'このステップの説明' },
+      h('div', { class: 'pl-side-h' }, 'このステップ'),
+      h('div', { class: 'pl-now' }, o.side),
+      o.sideExtra || null,
+      listBox);
+    const keys = h('p', { class: 'pl-keys' }, '← → キーで1手ずつ、スペースキーで再生・一時停止できます（先に図の中を一度押します）');
+    const el = h('div', { class: 'player-wrap' }, h('div', { class: 'player' }, stage, side), keys);
+    let sig = '', items = [];
+    function build(n) {
+      const titles = Array.from({ length: n }, (_, k) => String(st.titleOf(k) || ''));
+      const s2 = n + '\u0001' + titles.join('\u0001');
+      if (s2 === sig) return;
+      sig = s2;
+      APL.clear(ol);
+      items = [];
+      const distinct = new Set(titles.filter(Boolean)).size;
+      const show = o.list !== false && n > 1 && n <= 80 && distinct >= Math.max(2, Math.ceil(n * 0.6));
+      listBox.hidden = !show;
+      if (!show) return;
+      count.textContent = '（' + n + '）';
+      titles.forEach((t, k) => {
+        const li = h('li', null, h('button', { type: 'button', onclick: () => { st.stop(); st.go(k, 0); } },
+          h('span', { class: 'pl-no' }, String(k + 1).padStart(2, '0')), h('span', { class: 'pl-t' }, t)));
+        const mk = o.mark ? o.mark(k) : null;
+        if (mk) li.style.setProperty('--mk', mk);
+        items.push(li);
+        ol.appendChild(li);
+      });
+    }
+    function sync(i, n) {
+      build(n);
+      items.forEach((li, k) => { li.classList.toggle('cur', k === i); li.classList.toggle('done', k < i); });
+      const cur = items[i];
+      if (cur && !listBox.hidden) {
+        const top = cur.offsetTop;
+        if (top < ol.scrollTop || top + cur.offsetHeight > ol.scrollTop + ol.clientHeight) ol.scrollTop = Math.max(0, top - ol.clientHeight / 3);
+      }
+    }
+    st.on(sync);
+    return { el, stage, side };
   };
 
   /* ---------- 色 ---------- */

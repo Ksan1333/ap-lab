@@ -21,9 +21,7 @@
       const extra = h('div');
       const w = { func: 40, price: 30, exp: 20, sup: 10 };
       const stepper = APL.stepper({ total: () => STEPS.length, title: (i) => STEPS[i].t, onStep: draw, delay: () => 2400 });
-      root.appendChild(stepper.el);
-      root.appendChild(fig);
-      root.appendChild(h('div', { style: { marginTop: '12px' } }, note));
+      root.appendChild(APL.player({ stepper, stage: fig, side: note }).el);
       root.appendChild(extra);
       stepper.bindKeys(root);
       function draw(i) {
