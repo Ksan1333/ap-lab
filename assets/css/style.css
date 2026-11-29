@@ -454,3 +454,32 @@ table.t.compact td, table.t.compact th { padding: 3px 6px; font-size: 13px; }
   .off-row { grid-template-columns: 1.4em minmax(0, 1fr) auto; }
   .off-st { grid-column: 2 / -1; margin-top: -4px; }
 }
+
+/* ---------- 誤り検出（実験室） ---------- */
+.bitbox.par { border-color: var(--c1); border-width: 2px; }
+.bitbox.flip { box-shadow: 0 0 0 3px var(--ng); }
+.bitbox.fix { box-shadow: 0 0 0 3px var(--ok); }
+.bitbox.flip.fix { box-shadow: 0 0 0 3px var(--ok), 0 0 0 6px var(--ng); }
+.bitbox:disabled { cursor: default; color: var(--ink); opacity: 1; }
+.bitbox.on:disabled { color: #fff; }
+.bitbox.small { width: 30px; height: 32px; font-size: 15px; }
+table.pgrid { width: auto; }
+table.pgrid th, table.pgrid td { text-align: center; padding: 4px 12px; }
+table.pgrid .bad { color: var(--ng); background: var(--ng-2); font-weight: 700; }
+table.pgrid td.par { color: var(--c1); font-family: var(--mono); font-weight: 700; }
+table.pgrid td.hit { background: var(--ng-2); }
+pre.md.crc { max-height: none; font-size: 13px; line-height: 1.45; margin: 6px 0; }
+pre.md.crc b { color: var(--ai); }
+.crc-pad { color: var(--ink-3); }
+
+/* ---------- プログラムの行（排他制御） ---------- */
+ol.prog { margin: 4px 0 6px; padding-left: 1.8em; font-size: 14px; }
+ol.prog li { padding: 2px 6px; border-left: 3px solid transparent; }
+ol.prog li.done { color: var(--ink-3); }
+ol.prog li.cur { border-left-color: var(--ai); background: var(--ai-2); font-weight: 700; }
+ol.prog li.cur.wait { border-left-color: var(--ng); background: var(--ng-2); }
+/* 投資評価の入力表 */
+table.inv-grid td { padding: 3px 4px; }
+table.inv-grid input { font: inherit; font-variant-numeric: tabular-nums; }
+table.inv-grid .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+b.best { color: var(--ink); background: var(--marker); padding: 0 3px; }

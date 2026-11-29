@@ -26,6 +26,7 @@ FONTS = {  # 出力名: (google/fonts のパス, 元のファイル名)
 }
 FONT_DIR = 'assets/fonts'
 CACHE = 'tools/.fontcache'
+CHARS = 'tools/fontchars.txt'  # 前回フォントを作ったときの文字（フォントにない文字も含む）
 
 
 def walk(top, exts):
@@ -51,12 +52,6 @@ def site_codepoints():
     return cps
 
 
-def font_codepoints(path):
-    from fontTools.ttLib import TTFont
-    f = TTFont(path)
-    return set(f.getBestCmap().keys())
-
-
 def build_fonts(cps):
     os.makedirs(CACHE, exist_ok=True)
     uni = os.path.join(CACHE, 'unicodes.txt')
@@ -73,6 +68,8 @@ def build_fonts(cps):
                         '--layout-features=*', '--no-hinting', '--desubroutinize', '--output-file=' + out], check=True,
                        stderr=subprocess.DEVNULL)
         print('font', out, os.path.getsize(out))
+    with open(CHARS, 'w', encoding='utf-8') as fh:
+        fh.write(''.join(chr(c) for c in sorted(cps)))
     lic = os.path.join(FONT_DIR, 'OFL.txt')
     if not os.path.exists(lic):
         urllib.request.urlretrieve('https://raw.githubusercontent.com/google/fonts/main/ofl/bizudpgothic/OFL.txt', lic)
@@ -88,11 +85,11 @@ def main():
     cps = site_codepoints()
     need = '--fonts' in sys.argv
     if not need:
-        for name in FONTS:
-            p = os.path.join(FONT_DIR, name + '.woff2')
-            if not os.path.exists(p) or not cps <= font_codepoints(p):
-                need = True
-                break
+        done = set()
+        if os.path.exists(CHARS):
+            with open(CHARS, encoding='utf-8') as fh:
+                done = {ord(c) for c in fh.read()}
+        need = not cps <= done or not all(os.path.exists(os.path.join(FONT_DIR, n + '.woff2')) for n in FONTS)
     if need:
         build_fonts(cps)
     else:
