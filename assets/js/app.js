@@ -41,6 +41,7 @@
       else if (page === 'text') { setNav('text'); setTitle('教科書'); APL.pages.text(main, parts[1], query); }
       else if (page === 'drill') { setNav('drill'); setTitle('演習'); APL.pages.drill(main, query); }
       else if (page === 'bm') { setNav('bm'); setTitle('見直し'); APL.pages.bm(main, query); }
+      else if (page === 'hot') { setNav('text'); setTitle('頻出の論点'); APL.pages.hot(main, query); }
       else if (page === 'exams') { setNav('exams'); setTitle('過去問'); APL.pages.exams(main, parts[1], query); }
       else if (page === 'log') { setNav('log'); setTitle('記録'); APL.pages.log(main, parts[1], query); }
       else if (page === 'data') { setNav(''); setTitle('データと出典'); renderData(); }
@@ -88,7 +89,8 @@
           h('a', { class: 'btn primary', href: '#/text' }, '教科書を読む'),
           h('a', { class: 'btn', href: '#/lab/network' }, L.title),
           h('a', { class: 'btn', href: '#/drill' }, '演習する'),
-          h('a', { class: 'btn', href: '#/exams' }, '過去問を解く')),
+          h('a', { class: 'btn', href: '#/exams' }, '過去問を解く'),
+          h('a', { class: 'btn', href: '#/hot' }, '頻出の論点')),
         h('p', { class: 'today-line' },
           '今日の記録：',
           td.n ? [h('b', null, td.n + '問'), '　正答率 ', h('b', null, APL.pct(td.ok, td.n)), '　', h('a', { href: '#/log' }, '今日の結果')]
@@ -239,6 +241,12 @@
   }
 
   window.addEventListener('hashchange', render);
+  /* 今のページと同じリンク（例：見直しから始めた演習の「見直し」）でも表示し直す */
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = e.target.closest && e.target.closest('a[href^="#/"]');
+    if (a && a.getAttribute('href') === location.hash) { e.preventDefault(); render(); }
+  });
   initRedSheet();
   render();
 })();

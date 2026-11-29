@@ -260,6 +260,16 @@
       const qs = query.ids.split(',').map(itemById).filter(Boolean);
       return startDrill(main, qs, query.title || '選んだ問題');
     }
+    if (query.topic) {
+      const i = query.topic.indexOf(':');
+      const c = Number(query.topic.slice(0, i)), t = query.topic.slice(i + 1);
+      const qs = shuffle(allPast().filter((q) => q.chu === c && q.t === t));
+      return startDrill(main, qs, '論点：' + t);
+    }
+    if (query.hot) {
+      const qs = shuffle(allPast().filter((q) => APL.freq.isHot(q.id))).slice(0, Number(query.n) || 20);
+      return startDrill(main, qs, '頻出の論点');
+    }
     if (query.sec) {
       const [c, s] = query.sec.split('-').map(Number);
       const qs = shuffle(allPast().filter((q) => q.chu === c && q.s === s));
@@ -318,7 +328,7 @@
       h('div', { class: 'row' }, lbl('出題数'), segN),
       h('div', { class: 'row' }, lbl('対象'), segT),
       h('div', { class: 'row' }, lbl('順番'), segO),
-      h('label', { class: 'check' }, hot, '頻出の論点だけ（過去7回で3問以上出た論点の過去問）'),
+      h('div', { class: 'row' }, h('label', { class: 'check' }, hot, '頻出の論点だけ（過去7回で3問以上出た論点の過去問）'), h('a', { class: 'small', href: '#/hot' }, '頻出の論点の一覧')),
       h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: start }, '始める')),
       msg));
 
@@ -443,6 +453,55 @@
         h('a', { class: 'btn', href: '#/drill' }, '分野を選び直す')));
     }
   }
+
+  /* =========================================================
+     頻出の論点（過去7回で3問以上）と自分の正答状況
+     ========================================================= */
+  APL.pages.hot = function (main) {
+    const past = allPast();
+    const by = {};
+    past.forEach((q) => {
+      if (!q.t) return;
+      const k = q.chu + ':' + q.t;
+      (by[k] || (by[k] = { k, c: q.chu, s: q.s, t: q.t, qs: [] })).qs.push(q);
+    });
+    const all = Object.values(by);
+    const hot = all.filter((x) => x.qs.length >= 3).sort((a, b) => b.qs.length - a.qs.length || a.c - b.c || (a.t < b.t ? -1 : 1));
+    const hotQ = hot.reduce((n, x) => n + x.qs.length, 0);
+    const stat = (qs) => {
+      let done = 0, ok = 0;
+      qs.forEach((q) => { const r = APL.db.lastResult(q.id); if (r) { done++; if (r.ok) ok++; } });
+      return { done, ok };
+    };
+    const tot = stat([].concat(...hot.map((x) => x.qs)));
+    main.appendChild(h('h1', { class: 'page-title' }, '頻出の論点'));
+    main.appendChild(h('p', { class: 'lead' }, '過去7回（R4秋〜R7秋）の科目A・旧午前' + past.length + '問を、本サイトで' + all.length + 'の論点に分けました。そのうち3問以上出た' + hot.length + 'の論点（' + hotQ + '問、全体の' + APL.pct(hotQ, past.length) + '）を、出題数の多い順に並べています。「解いた・正解」は、各問題の最後の回答で数えます。'));
+    main.appendChild(h('div', { class: 'row' },
+      h('a', { class: 'btn primary', href: '#/drill?hot=1&n=20' }, '頻出の論点から20問解く'),
+      h('span', { class: 'muted small' }, '頻出の論点の過去問 ' + hotQ + '問のうち、解いた ' + tot.done + '問・正解 ' + tot.ok + '問')));
+    const list = h('ol', { class: 'hot-list' });
+    const draw = (kei) => {
+      APL.clear(list);
+      hot.filter((x) => kei === 'all' || APL.CHU[x.c].kei === kei).forEach((x) => {
+        const st = stat(x.qs);
+        const exams = {};
+        x.qs.forEach((q) => { exams[q.eid] = (exams[q.eid] || 0) + 1; });
+        list.appendChild(h('li', null,
+          h('div', { class: 'hot-main' },
+            h('b', null, x.t),
+            h('a', { class: 'small', href: '#/text/' + x.c + (x.s ? '?s=' + x.s : '') }, x.c + ' ' + APL.chuName(x.c) + (x.s && (APL.SHO[x.c] || []).length > 1 ? '／' + APL.shoName(x.c, x.s) : '')),
+            h('span', { class: 'small muted' }, (APL.EXAMS || []).filter((e) => exams[e.id]).map((e) => e.short + (exams[e.id] > 1 ? '×' + exams[e.id] : '')).join('、'))),
+          h('span', { class: 'hot-n' }, x.qs.length + '問'),
+          h('span', { class: 'hot-me small' + (st.done && st.ok === x.qs.length ? ' ok' : '') }, st.done ? '解いた' + st.done + '・正解' + st.ok : '未回答'),
+          h('a', { class: 'btn small', href: '#/drill?topic=' + encodeURIComponent(x.c + ':' + x.t) }, '解く')));
+      });
+    };
+    const seg = APL.segmented({ label: '系', value: 'all', onChange: draw, items: [{ value: 'all', label: 'すべて' }, { value: 'T', label: 'テクノロジ' }, { value: 'M', label: 'マネジメント' }, { value: 'S', label: 'ストラテジ' }] });
+    main.appendChild(h('div', { class: 'row', style: { margin: '18px 0 8px' } }, seg));
+    main.appendChild(list);
+    draw('all');
+    main.appendChild(h('p', { class: 'note' }, '論点の分け方と出題数は本サイトが独自に数えたもので、IPAの公式な分類ではありません。過去7回分だけの集計なので、次の試験の出題を保証するものではありません。'));
+  };
 
   /* =========================================================
      見直し（ブックマーク・最近まちがえた問題）

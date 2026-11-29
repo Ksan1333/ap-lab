@@ -124,6 +124,7 @@ label.check { display: inline-flex; align-items: center; gap: 6px; cursor: point
 .seg label:first-of-type { border-left: 0; }
 .seg input:checked + label { background: var(--ink); color: #fff; }
 .seg input:focus-visible + label { outline: 2px solid var(--ai); outline-offset: -3px; }
+@media (max-width: 640px) { .seg label { padding: 5px 9px; } }
 
 .sl { display: grid; grid-template-columns: 9.5em 1fr 5.5em; gap: 10px; align-items: center; font-size: 14px; }
 .sl input { width: 100%; }
@@ -422,3 +423,19 @@ table.t.compact td, table.t.compact th { padding: 3px 6px; font-size: 13px; }
 .bm-list li { margin: 6px 0; }
 @media (max-width: 640px) { .tx-head .bm-btn { margin-left: 0; } .tx-tbl td:first-child { white-space: normal; } }
 @media (max-width: 640px) { .tx-tbl { font-size: 13px; } .tx-body { line-height: 1.8; } }
+
+/* ---------- 頻出の論点 ---------- */
+.hot-list { list-style: none; counter-reset: hot; padding: 0; margin: 0; max-width: 920px; border-top: 2px solid var(--ink); }
+.hot-list li { counter-increment: hot; display: grid; grid-template-columns: 2em minmax(0, 1fr) 3.5em 9.5em auto; gap: 4px 14px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--rule-2); }
+.hot-list li::before { content: counter(hot); color: var(--ink-3); font-variant-numeric: tabular-nums; text-align: right; align-self: start; padding-top: 1px; }
+.hot-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hot-main b { font-size: 15.5px; }
+.hot-n { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.hot-me { color: var(--ink-2); }
+.hot-me.ok { color: var(--ok); font-weight: 700; }
+@media (max-width: 640px) {
+  .hot-list li { grid-template-columns: 1.6em minmax(0, 1fr) auto; gap: 4px 10px; }
+  .hot-n { grid-column: 3; grid-row: 1; }
+  .hot-me { grid-column: 2; }
+  .hot-list li > .btn { grid-column: 3; grid-row: 2; }
+}

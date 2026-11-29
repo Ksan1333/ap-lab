@@ -100,6 +100,7 @@
   function textIndex(main) {
     main.appendChild(h('h1', { class: 'page-title' }, '教科書'));
     main.appendChild(h('p', { class: 'lead' }, '応用情報技術者試験のシラバス（Ver.7.2）の23分野・96の小分類をすべて説明しています。★は過去7回（R4秋〜R7秋・560問）での出題数の目安です（★★★：1回あたり2問以上、★★：1問以上、★：それ未満）。'));
+    main.appendChild(h('p', { class: 'row' }, h('a', { class: 'btn', href: '#/hot' }, '頻出の論点を見る'), h('a', { class: 'btn quiet', href: '#/bm' }, 'ブックマークを見直す')));
     APL.SYL.forEach((sec) => {
       const box = h('section', { class: 'sec' }, h('h2', null, APL.KEI[sec.kei].name, ' ', h('small', { class: 'muted' }, APL.KEI[sec.kei].range)));
       sec.dai.forEach((d) => d.chu.forEach((c) => {
