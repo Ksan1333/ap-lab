@@ -21,7 +21,7 @@
       qs: 'https://www.ipa.go.jp/shiken/mondai-kaiotu/m42obm000000afqx-att/2024r06h_ap_am_qs.pdf',
       ans: 'https://www.ipa.go.jp/shiken/mondai-kaiotu/m42obm000000afqx-att/2024r06h_ap_am_ans.pdf',
       key: 'エエアエウエアエウエアウアイウイイイエエウウアエアウエウウイアエエイイウアイイウイアイウイエウエイイアエエアウエウアアウウアエエエエウエアエエアエエウエウアウエ' },
-    { id: '2023r05a', era: '令和5年度', season: '秋期', short: 'R5秋',
+    { id: '2023r05a', era: '令和5年度', season: '秋期', short: 'R5秋', exp: true,
       qs: 'https://www.ipa.go.jp/shiken/mondai-kaiotu/ps6vr70000010d6y-att/2023r05a_ap_am_qs.pdf',
       ans: 'https://www.ipa.go.jp/shiken/mondai-kaiotu/ps6vr70000010d6y-att/2023r05a_ap_am_ans.pdf',
       key: 'ウエアアウウイウウアイイイエエエアイエエウウアアイエアアイアウイイイエウアウアアイウアアエウエアアアエウアエアイイウウイイアエウアエアウイウエイイエエイエエアイ' },
