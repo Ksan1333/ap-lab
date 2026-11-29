@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>応用情報 実験室</title>
+<meta name="description" content="応用情報技術者試験の出題範囲（23分野）を、動かして確かめる学習サイト。演習と過去問の結果を日ごとに記録。">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='8' width='26' height='16' rx='3' fill='%23fff' stroke='%231c1c1c' stroke-width='2.4'/%3E%3Ccircle cx='10' cy='16' r='2.4' fill='%231f57a4'/%3E%3Cpath d='M15 16h9' stroke='%231c1c1c' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDGothic:wght@400;700&family=BIZ+UDPGothic:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+<header class="site-header">
+  <div class="in">
+    <a class="brand" href="#/">応用情報 実験室</a>
+    <nav class="site-nav" aria-label="メインメニュー">
+      <a href="#/" data-nav="home">目次</a>
+      <a href="#/drill" data-nav="drill">演習</a>
+      <a href="#/exams" data-nav="exams">過去問</a>
+      <a href="#/log" data-nav="log">記録</a>
+    </nav>
+    <label class="sheet-toggle" title="朱色の重要語句を隠します（押すと表示）"><input type="checkbox" id="redsheet"> 赤シート</label>
+  </div>
+</header>
+<main id="main" tabindex="-1"></main>
+<footer class="site-footer">
+  <div class="in">
+    <p>過去問題の出典：独立行政法人情報処理推進機構（IPA）。解説とオリジナル問題は本サイトが作成したものです。</p>
+    <p><a href="#/data">データのバックアップと出典</a></p>
+  </div>
+</footer>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/syllabus.js"></script>
+<script src="data/q-tech1.js"></script>
+<script src="data/q-tech2.js"></script>
+<script src="data/q-ms.js"></script>
+<script src="data/exams.js"></script>
+<script src="assets/js/quiz.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
