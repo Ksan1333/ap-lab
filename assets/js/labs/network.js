@@ -484,11 +484,11 @@
       /* ---- ノートPCの画面と吹き出し（ブラウザの様子） ---- */
       const URLS = {
         nonet: ['（ネットワークなし）', 'ネットワークに接続できません', true],
-        typing: ['example.com', '名前（ドメイン名）からIPアドレスを調べる', false],
+        typing: ['example.com', '名前からIPアドレスを調べる', false],
         loading: ['example.com', '接続しています…', false],
-        dnserr: ['example.com', 'サーバのIPアドレスが見つかりません', true],
+        dnserr: ['example.com', 'IPアドレスが見つかりません', true],
         timeout: ['example.com', '接続がタイムアウトしました', true],
-        page: ['example.com', 'Example Domain を表示しました', false],
+        page: ['example.com', 'ページを表示しました', false],
       };
       function drawUrl(kind) {
         APL.clear(gUrl);
